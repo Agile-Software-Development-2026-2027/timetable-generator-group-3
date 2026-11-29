@@ -6,6 +6,7 @@ from datetime import time
 import pytest
 
 from app.models import Course, Degree, Room, ScheduleSession, Semester, Teacher, Year
+from app.timetable_export import slugify
 
 HEADER = "course_name,teachers,weekday,start_time,end_time,room_code,degree,semester"
 
@@ -44,7 +45,7 @@ def test_exports_a_csv_file_with_the_expected_headers(auth_client, timetable):
 
     assert response.status_code == 200
     assert response.headers["content-type"].startswith("text/csv")
-    assert response.headers["content-disposition"] == 'attachment; filename="timetable.csv"'
+    assert response.headers["content-disposition"] == 'attachment; filename="computer-science.csv"'
     assert response.content.decode("utf-8-sig").splitlines()[0] == HEADER
     assert rows(response)[1:] == [
         ["Databases", "Giuseppe Pirrò; Mario Rossi", "Monday", "09:00", "11:00", "MT1",
@@ -112,3 +113,35 @@ def test_students_and_anonymous_users_cannot_export(auth_client, client, timetab
 
     assert auth_client("student").get(url).status_code == 403
     assert client.get(url).status_code == 401
+
+
+def test_filename_names_the_degree_and_the_semester(auth_client, timetable):
+    course, second = timetable
+    api = auth_client("director")
+
+    whole = api.get(f"/timetable/export/csv?degree_id={course.degree_id}")
+    one = api.get(f"/timetable/export/csv?degree_id={course.degree_id}&semester_id={second.id}")
+
+    assert whole.headers["content-disposition"] == 'attachment; filename="computer-science.csv"'
+    assert one.headers["content-disposition"] == (
+        'attachment; filename="computer-science-year1-semester2.csv"'
+    )
+
+
+@pytest.mark.parametrize(("name", "slug"), [
+    ("Artificial Intelligence and Computer Science", "artificial-intelligence-and-computer-science"),
+    ("Ingegneria Gestionale – Università", "ingegneria-gestionale-universita"),
+    ('Maths "B" / Physics', "maths-b-physics"),
+    ("???", "timetable"),
+])
+def test_slug_only_uses_lowercase_letters_digits_and_hyphens(name, slug):
+    assert slugify(name) == slug
+
+
+def test_the_frontend_can_read_the_filename(client):
+    response = client.options("/timetable/export/csv", headers={
+        "Origin": "http://localhost:3000", "Access-Control-Request-Method": "GET"})
+    exposed = client.get("/health", headers={"Origin": "http://localhost:3000"})
+
+    assert response.status_code == 200
+    assert "Content-Disposition" in exposed.headers["access-control-expose-headers"]

@@ -3,6 +3,8 @@ from __future__ import annotations
 
 import csv
 import io
+import re
+import unicodedata
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Response
@@ -24,6 +26,20 @@ CSV_HEADERS = [
 ]
 
 
+def slugify(text: str) -> str:
+    """Lowercase letters, digits and hyphens only, so the name is safe in a header."""
+    ascii_text = unicodedata.normalize("NFKD", text).encode("ascii", "ignore").decode()
+    return re.sub(r"[^a-z0-9]+", "-", ascii_text.lower()).strip("-") or "timetable"
+
+
+def export_filename(degree: Degree, semester: Semester | None) -> str:
+    """e.g. "computer-science.csv" or "computer-science-year1-semester2.csv"."""
+    name = slugify(degree.name)
+    if semester is not None:
+        name += f"-year{semester.year.number}-semester{semester.number}"
+    return f"{name}.csv"
+
+
 @router.get("/timetable/export/csv", response_class=Response)
 def export_timetable_csv(
     session: Database,
@@ -36,6 +52,7 @@ def export_timetable_csv(
     degree = session.get(Degree, degree_id)
     if degree is None:
         raise HTTPException(404, "Degree not found.")
+    semester = None
     filters = [Course.degree_id == degree_id]
     if model is PublishedSession:
         filters.append(PublishedSession.degree_id == degree_id)
@@ -76,5 +93,5 @@ def export_timetable_csv(
     return Response(
         content="﻿" + buffer.getvalue(),
         media_type="text/csv",
-        headers={"Content-Disposition": 'attachment; filename="timetable.csv"'},
+        headers={"Content-Disposition": f'attachment; filename="{export_filename(degree, semester)}"'},
     )

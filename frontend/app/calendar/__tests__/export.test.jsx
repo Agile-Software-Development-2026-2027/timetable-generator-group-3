@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import TimetablePage from "../page.jsx";
 import { downloadTimetableCsv, filenameFrom, timetableCsvPath } from "../export-csv.mjs";
 
@@ -23,11 +23,20 @@ function mockApi(exportResponse = json(null)) {
   global.fetch = vi.fn((url) => {
     if (url.includes("/timetable/export/csv")) return exportResponse;
     if (url.endsWith("/degrees/7")) return json(degreeStructure);
-    if (url.endsWith("/degrees")) return json([{ id: 7, name: "Computer Science" }]);
+    // Answer a little later, as on a slow CI runner: tests must wait for the options.
+    if (url.endsWith("/degrees")) return new Promise((resolve) => setTimeout(resolve, 50))
+      .then(() => json([{ id: 7, name: "Computer Science" }]));
     if (url.endsWith("/slot-config")) return json({ working_days: [0, 1, 2, 3, 4], start_time: "09:00:00",
       end_time: "18:00:00", block_minutes: 30 });
     return json([]);
   });
+}
+
+// Wait for the degrees to load: choosing "7" before its option exists does nothing.
+async function degreeFilter() {
+  const degree = await screen.findByRole("combobox", { name: "Filter by degree" });
+  await within(degree).findByRole("option", { name: "Computer Science" });
+  return degree;
 }
 
 const exportCalls = () => global.fetch.mock.calls.filter(([url]) => url.includes("/timetable/export/csv"));
@@ -69,7 +78,7 @@ it("downloads the file with the access token and the backend's filename", async 
 it("exports the degree and semester selected in the calendar filters", async () => {
   mockApi();
   render(<TimetablePage />);
-  const degree = await screen.findByRole("combobox", { name: "Filter by degree" });
+  const degree = await degreeFilter();
   const button = screen.getByRole("button", { name: "Export CSV" });
 
   fireEvent.change(degree, { target: { value: "" } });
@@ -88,10 +97,11 @@ it("exports the degree and semester selected in the calendar filters", async () 
 it("shows the API error when the export fails", async () => {
   mockApi(json({ detail: "Degree not found." }, false, 404));
   render(<TimetablePage />);
-  const degree = await screen.findByRole("combobox", { name: "Filter by degree" });
-  fireEvent.change(degree, { target: { value: "7" } });
+  fireEvent.change(await degreeFilter(), { target: { value: "7" } });
+  const button = screen.getByRole("button", { name: "Export CSV" });
+  await waitFor(() => expect(button).toBeEnabled());
 
-  fireEvent.click(screen.getByRole("button", { name: "Export CSV" }));
+  fireEvent.click(button);
 
   expect(await screen.findByText(/Could not export the timetable: Degree not found\./)).toBeInTheDocument();
 });

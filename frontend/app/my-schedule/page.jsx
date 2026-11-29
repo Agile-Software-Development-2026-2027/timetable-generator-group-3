@@ -1,12 +1,17 @@
 "use client";
 
+import { useState } from "react";
+
 import { AppNav } from "../components/app-shell.jsx";
 import { useAuth } from "../components/auth-provider.jsx";
 import WorkloadPreferencesForm from "../components/workload-preferences-form.jsx";
+import AvailabilityGrid, { useLeaveWarning } from "./availability-grid.jsx";
 
 export default function MySchedulePage() {
   const auth = useAuth();
   const teacherId = auth.me?.teacher_id;
+  const [availabilityDirty, setAvailabilityDirty] = useState(false);
+  useLeaveWarning(availabilityDirty);
 
   return (
     <div className="campus-app">
@@ -36,10 +41,13 @@ export default function MySchedulePage() {
           </span>
         </div>
 
-        {/* KAN-72: Reusable workload preferences editor. */}
+        {/* KAN-58: availability grid, then the KAN-72 workload preferences editor. */}
         {auth.status === "signed-in" && auth.role === "teacher" && (
           Number.isSafeInteger(teacherId) && teacherId > 0
-            ? <WorkloadPreferencesForm teacherId={teacherId} />
+            ? <>
+                <AvailabilityGrid teacherId={teacherId} onDirtyChange={setAvailabilityDirty} />
+                <WorkloadPreferencesForm teacherId={teacherId} />
+              </>
             : <p className="text-danger small" role="alert">
                 Your account is not linked to a teacher record.
               </p>

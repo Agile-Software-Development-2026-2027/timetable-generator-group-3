@@ -10,8 +10,14 @@ from sqlalchemy.orm import Session
 
 from app.auth import CurrentUser, get_current_user
 from app.database import get_session
-from app.models import Course, Degree, PublishedSession, ScheduleSession, TimetablePublication
-
+from app.models import (
+    Course,
+    Degree,
+    PublishedSession,
+    ScheduleSession,
+    TimetablePublication,
+    TimetableVersion,
+)
 router = APIRouter(tags=["timetable"])
 Database = Annotated[Session, Depends(get_session)]
 Caller = Annotated[CurrentUser, Depends(get_current_user)]
@@ -105,6 +111,24 @@ def publish_timetable(
             session.add(publication)
         publication.published_at = datetime.now(timezone.utc)
         publication.published_by = user.id
+        session.add(
+            TimetableVersion(
+                degree_id=degree_id,
+                label=None,
+                published_at=publication.published_at,
+                published_by=user.id,
+                sessions=[
+                    {
+                        "course_id": row.course_id,
+                        "room_id": row.room_id,
+                        "weekday": row.weekday,
+                        "start_time": row.start_time.isoformat(),
+                        "end_time": row.end_time.isoformat(),
+                    }
+                    for row in draft
+                ],
+            )
+        )
         session.commit()
     except Exception:
         session.rollback()

@@ -62,6 +62,71 @@ def list_versions(
         for version in versions
     ]
 
+@router.get("/timetable/versions/compare")
+def compare_versions(
+    session: Database,
+    user: Director,
+    a: Annotated[int, Query(gt=0)],
+    b: Annotated[int, Query(gt=0)],
+):
+    version_a = session.get(TimetableVersion, a)
+    version_b = session.get(TimetableVersion, b)
+
+    if version_a is None or version_b is None:
+        raise HTTPException(404, "Timetable version not found.")
+
+    check_degree_access(session, user, version_a.degree_id)
+    check_degree_access(session, user, version_b.degree_id)
+
+    if version_a.degree_id != version_b.degree_id:
+        raise HTTPException(400, "Versions must belong to the same degree.")
+
+    sessions_a = list(version_a.sessions)
+    sessions_b = list(version_b.sessions)
+
+    def signature(item):
+        return (
+            item["course_id"],
+            item.get("room_id"),
+            item["weekday"],
+            item["start_time"],
+            item["end_time"],
+        )
+
+    remaining_b = sessions_b.copy()
+    removed = []
+
+    for item in sessions_a:
+        match = next(
+            (other for other in remaining_b if signature(other) == signature(item)),
+            None,
+        )
+        if match is not None:
+            remaining_b.remove(match)
+        else:
+            removed.append(item)
+
+    added = remaining_b.copy()
+    moved = []
+
+    for old in removed[:]:
+        match = next(
+            (new for new in added if new["course_id"] == old["course_id"]),
+            None,
+        )
+        if match is not None:
+            moved.append({"from": old, "to": match})
+            removed.remove(old)
+            added.remove(match)
+
+    return {
+        "version_a": a,
+        "version_b": b,
+        "added": added,
+        "removed": removed,
+        "moved": moved,
+    }
+
 @router.get("/timetable/versions/{version_id}")
 def get_version(
     version_id: int,

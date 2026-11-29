@@ -10,7 +10,7 @@ Generates a weekly timetable for a degree programme using **Clingo (ASP)**. The 
 4. `engine/validation.py` checks the proposed timetable before it is saved.
 5. The endpoint replaces sessions for the selected courses in one database transaction. Other courses' sessions are preserved.
 
-The solver enforces weekly hours, room and teacher availability, student-group clashes, room capacity, and required lab/projector equipment. If a full timetable is not possible, it can return a partial schedule of complete courses.
+The solver enforces weekly hours, room and teacher availability, student-group clashes, room capacity, and required lab, projector and computer equipment. If a full timetable is not possible, it can return a partial schedule of complete courses.
 
 ## Run
 

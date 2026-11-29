@@ -85,6 +85,9 @@ CREATE TABLE course (
 	enrolled_students INTEGER NOT NULL, 
 	requires_lab BOOLEAN DEFAULT '0' NOT NULL, 
 	requires_projector BOOLEAN DEFAULT '0' NOT NULL, 
+	-- KAN-65. On an existing database:
+	--   ALTER TABLE course ADD COLUMN requires_computers BOOLEAN DEFAULT false NOT NULL;
+	requires_computers BOOLEAN DEFAULT '0' NOT NULL, 
 	PRIMARY KEY (id), 
 	CONSTRAINT uq_course_semester_name UNIQUE (semester_id, name), 
 	CONSTRAINT ck_course_weekly_hours_positive CHECK (weekly_hours > 0), 

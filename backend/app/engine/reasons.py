@@ -82,6 +82,12 @@ def _room_constraint_reason(course: Course, rooms: list[Room]) -> str:
             f"No room fits {course.enrolled_students} students: {_room_list(rooms)}.",
         )
 
+    if course.requires_computers:
+        computer_rooms = [room for room in capacity_rooms if room.has_computers]
+        if not computer_rooms:
+            return _reason("Room equipment", f"no room with computers fits {course.name}.")
+        capacity_rooms = computer_rooms
+
     if course.requires_projector:
         projector_rooms = [room for room in capacity_rooms if room.has_projector]
         if not projector_rooms:
@@ -352,6 +358,7 @@ def unscheduled_course_reason(
         if room.capacity >= course.enrolled_students
         and (not course.requires_lab or room.is_lab)
         and (not course.requires_projector or room.has_projector)
+        and (not course.requires_computers or room.has_computers)
     ]
     if not eligible_rooms:
         # Give the most specific sub-reason we can; fall back to the ticket

@@ -13,13 +13,13 @@ def make_problem() -> Problem:
     teachers = [NS(id=10)]
     courses = [
         NS(id=1, weekly_hours=1, semester_id=1, enrolled_students=25,
-           requires_lab=True, requires_projector=True, teachers=teachers),
+           requires_lab=True, requires_projector=True, requires_computers=False, teachers=teachers),
         NS(id=2, weekly_hours=1, semester_id=2, enrolled_students=15,
-           requires_lab=False, requires_projector=False, teachers=teachers),
+           requires_lab=False, requires_projector=False, requires_computers=False, teachers=teachers),
     ]
     rooms = [
-        NS(id=1, capacity=30, is_lab=True, has_projector=True),
-        NS(id=2, capacity=20, is_lab=False, has_projector=False),
+        NS(id=1, capacity=30, is_lab=True, has_projector=True, has_computers=False),
+        NS(id=2, capacity=20, is_lab=False, has_projector=False, has_computers=False),
     ]
     return Problem(
         courses=courses, rooms=rooms,

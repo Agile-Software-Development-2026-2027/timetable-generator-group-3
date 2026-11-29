@@ -135,6 +135,10 @@ CREATE TABLE teacher_availability (
 
 CREATE INDEX ix_teacher_availability_teacher_id ON teacher_availability (teacher_id);
 
+-- Availability is read and written through the authorized backend only.
+-- No public or authenticated Data API policies are granted.
+ALTER TABLE teacher_availability ENABLE ROW LEVEL SECURITY;
+
 -- KAN-72: optional teacher workload preferences.
 CREATE TABLE teacher_preferences (
     teacher_id INTEGER PRIMARY KEY

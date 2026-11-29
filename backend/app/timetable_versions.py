@@ -3,12 +3,13 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel
-from sqlalchemy import select
+from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
+from datetime import time
 
 from app.auth import CurrentUser, get_current_user
 from app.database import get_session
-from app.models import Degree, TimetableVersion
+from app.models import Course, Degree, ScheduleSession, TimetableVersion
 
 router = APIRouter(tags=["timetable versions"])
 Database = Annotated[Session, Depends(get_session)]
@@ -178,3 +179,45 @@ def update_version_label(
         "published_by": str(version.published_by),
         "sessions": version.sessions,
     }
+
+@router.post("/timetable/versions/{version_id}/restore")
+def restore_version(
+    version_id: int,
+    session: Database,
+    user: Director,
+):
+    version = session.get(TimetableVersion, version_id)
+
+    if version is None:
+        raise HTTPException(404, "Timetable version not found.")
+
+    check_degree_access(session, user, version.degree_id)
+
+    try:
+        session.execute(
+            delete(ScheduleSession).where(
+                ScheduleSession.course_id.in_(
+                    select(Course.id).where(
+                        Course.degree_id == version.degree_id
+                    )
+                )
+            )
+        )
+
+        for item in version.sessions:
+            session.add(
+                ScheduleSession(
+                    course_id=item["course_id"],
+                    room_id=item.get("room_id"),
+                    weekday=item["weekday"],
+                    start_time=time.fromisoformat(item["start_time"]),
+                    end_time=time.fromisoformat(item["end_time"]),
+                )
+            )
+
+        session.commit()
+    except Exception:
+        session.rollback()
+        raise
+
+    return {"message": "Timetable version restored to draft."}

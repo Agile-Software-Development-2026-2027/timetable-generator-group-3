@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  cellKey, cellsFromEntries, daysFromGrid, entriesFromCells, keysBetween, nextState, sameCells, setCells,
+  cellKey, cellsFromEntries, daysFromGrid, entriesFromCells, gapBefore, keysBetween, nextState, sameCells, setCells,
 } from "../availability-grid.mjs";
 
 const slots = [
@@ -72,5 +72,27 @@ describe("availability grid", () => {
   it("compares two sets of cells", () => {
     expect(sameCells({ "0:0": "preferred" }, { "0:0": "preferred" })).toBe(true);
     expect(sameCells({ "0:0": "preferred" }, {})).toBe(false);
+  });
+
+  it("finds the lunch break where a block does not end when the next one starts", () => {
+    const withLunch = [
+      { index: 0, start: "12:00", end: "12:30" },
+      { index: 1, start: "14:30", end: "15:00" },
+      { index: 2, start: "15:00", end: "15:30" },
+    ];
+
+    expect(gapBefore(withLunch, 0)).toBeNull();
+    expect(gapBefore(withLunch, 1)).toEqual({ start: "12:30", end: "14:30" });
+    expect(gapBefore(withLunch, 2)).toBeNull();
+  });
+
+  it("never merges a range across the lunch break", () => {
+    const lunchDays = daysFromGrid({ grid: { Monday: [
+      { index: 0, start: "12:00", end: "12:30" },
+      { index: 1, start: "14:30", end: "15:00" },
+    ] } });
+
+    expect(entriesFromCells({ "0:0": "unavailable", "0:1": "unavailable" }, lunchDays)
+      .map((e) => [e.start_time, e.end_time])).toEqual([["12:00:00", "12:30:00"], ["14:30:00", "15:00:00"]]);
   });
 });

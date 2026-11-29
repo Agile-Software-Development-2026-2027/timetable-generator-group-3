@@ -86,6 +86,15 @@ export function keysBetween(days, from, to) {
   return keys;
 }
 
+// A pause in the grid (e.g. the lunch break) before slots[position]: the previous
+// block does not end when this one starts. Returns { start, end } or null.
+export function gapBefore(slots, position) {
+  const previous = slots[position - 1];
+  const current = slots[position];
+  if (!previous || !current || previous.end === current.start) return null;
+  return { start: previous.end, end: current.start };
+}
+
 export function sameCells(a, b) {
   const keys = new Set([...Object.keys(a), ...Object.keys(b)]);
   return [...keys].every((key) => a[key] === b[key]);

@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, renderHook, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, renderHook, screen, within } from "@testing-library/react";
 import AvailabilityGrid, { useLeaveWarning } from "../availability-grid.jsx";
 import { apiRequest } from "../../../lib/api.js";
 
@@ -126,6 +126,49 @@ describe("AvailabilityGrid", () => {
 
     expect(await screen.findByRole("alert")).toHaveTextContent("Saturday is not a working day.");
     expect(screen.getByText("Unsaved changes")).toBeInTheDocument();
+  });
+});
+
+describe("AvailabilityGrid lunch break", () => {
+  const lunchSlots = [
+    { index: 0, start: "12:00", end: "12:30" },
+    { index: 1, start: "14:30", end: "15:00" },
+  ];
+
+  it("shows a row that is not clickable and does not change the saved entries", async () => {
+    apiRequest.mockImplementation((path, options) => {
+      if (options?.method === "PUT") return Promise.resolve(JSON.parse(options.body));
+      if (path === "/slot-config/grid") return Promise.resolve({ config: {}, grid: { Monday: lunchSlots } });
+      return Promise.resolve([]);
+    });
+    render(<AvailabilityGrid teacherId={45} />);
+    await screen.findByRole("button", { name: /^Monday 12:00/ });
+
+    const gap = screen.getByText("Lunch break").closest("tr");
+    expect(gap).toHaveTextContent("Lunch break 12:30–14:30");
+    expect(within(gap).queryByRole("button")).toBeNull();
+
+    cell("Monday 12:00").focus();
+    fireEvent.keyDown(cell("Monday 12:00"), { key: "ArrowDown" });
+    expect(document.activeElement).toBe(cell("Monday 14:30"));
+
+    fireEvent.pointerDown(cell("Monday 12:00"), { button: 0 });
+    fireEvent.pointerEnter(cell("Monday 14:30"));
+    fireEvent.pointerUp(window);
+    fireEvent.click(screen.getByRole("button", { name: "Save availability" }));
+
+    await screen.findByText("Availability saved.");
+    expect(putBody().map((e) => [e.start_time, e.end_time])).toEqual([
+      ["12:00:00", "12:30:00"], ["14:30:00", "15:00:00"],
+    ]);
+  });
+
+  it("shows no break row when the blocks follow each other", async () => {
+    mockApi();
+    render(<AvailabilityGrid teacherId={45} />);
+    await screen.findByRole("button", { name: /^Monday 09:00/ });
+
+    expect(screen.queryByText("Lunch break")).toBeNull();
   });
 });
 

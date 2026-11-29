@@ -1,9 +1,9 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { Fragment, useEffect, useRef, useState } from "react";
 import { apiRequest } from "../../lib/api.js";
 import {
-  STATES, STATE_LABELS, cellKey, cellsFromEntries, daysFromGrid, entriesFromCells, keysBetween,
+  STATES, STATE_LABELS, cellKey, cellsFromEntries, daysFromGrid, entriesFromCells, gapBefore, keysBetween,
   nextState, sameCells, setCells,
 } from "./availability-grid.mjs";
 
@@ -151,7 +151,14 @@ export default function AvailabilityGrid({ teacherId, onDirtyChange, onSaved }) 
             {days.map((day) => <th scope="col" key={day.weekday}>{day.name}</th>)}</tr>
         </thead>
         <tbody>
-          {rows.map((row, slotIndex) => <tr key={row.index}>
+          {rows.map((row, slotIndex) => {
+            // A pause in the configured grid: shown, but not clickable and never saved.
+            const gap = gapBefore(rows, slotIndex);
+            return <Fragment key={row.index}>
+          {gap && <tr className="availability-gap">
+            <th scope="rowgroup" colSpan={days.length + 1}>Lunch break <span>{gap.start}–{gap.end}</span></th>
+          </tr>}
+          <tr>
             <th scope="row">{row.start}</th>
             {days.map((day, dayIndex) => {
               const slot = day.slots[slotIndex];
@@ -168,7 +175,9 @@ export default function AvailabilityGrid({ teacherId, onDirtyChange, onSaved }) 
                   onKeyDown={(event) => moveFocus(event, dayIndex, slotIndex)} />
               </td>;
             })}
-          </tr>)}
+          </tr>
+          </Fragment>;
+          })}
         </tbody>
       </table>
     </div>}

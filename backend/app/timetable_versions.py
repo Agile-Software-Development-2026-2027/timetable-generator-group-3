@@ -83,3 +83,33 @@ def get_version(
         "published_by": str(version.published_by),
         "sessions": version.sessions,
     }
+
+class VersionLabelUpdate(BaseModel):
+    label: str | None = None
+
+@router.patch("/timetable/versions/{version_id}")
+def update_version_label(
+    version_id: int,
+    data: VersionLabelUpdate,
+    session: Database,
+    user: Director,
+):
+    version = session.get(TimetableVersion, version_id)
+
+    if version is None:
+        raise HTTPException(404, "Timetable version not found.")
+
+    check_degree_access(session, user, version.degree_id)
+
+    version.label = data.label
+    session.commit()
+    session.refresh(version)
+
+    return {
+        "id": version.id,
+        "degree_id": version.degree_id,
+        "label": version.label,
+        "published_at": version.published_at.isoformat(),
+        "published_by": str(version.published_by),
+        "sessions": version.sessions,
+    }

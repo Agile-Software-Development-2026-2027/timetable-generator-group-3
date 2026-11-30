@@ -298,7 +298,7 @@ def test_create_and_update_return_enriched_sessions(director_client, timetable):
     compilers = timetable["course_id"]["compilers"]
     mt1 = timetable["room_id"]["mt1"]
 
-    room_response = client.post(
+    room_response = director_client.post(
         "/rooms",
         json={
             "code": "KAN61-FILTER-LAB",

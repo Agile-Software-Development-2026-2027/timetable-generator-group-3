@@ -322,7 +322,7 @@ def test_create_and_update_return_enriched_sessions(director_client, timetable):
         f"/timetable/sessions/{created.json()['id']}", json={**payload, "room_id": lab}
     )
 
-    assert created.status_code == 200
+    assert created.status_code == 201
     assert created.json()["course_name"] == "Compilers"
     assert created.json()["degree_name"] == "Computer Science"
     assert created.json()["room_code"] == "MT1"

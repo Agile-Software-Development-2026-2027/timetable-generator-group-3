@@ -369,7 +369,8 @@ class AppUser(Base):
         back_populates="directors",
     )
 
-    # KAN-69: link teacher and student accounts to their domain records.
+    # KAN-69: the teacher or student record this account belongs to. Deleting
+    # that record also deletes this row, so the login loses its role.
     teacher_id: Mapped[int | None] = mapped_column(
         ForeignKey("teacher.id", ondelete="CASCADE"), unique=True
     )

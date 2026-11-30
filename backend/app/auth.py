@@ -142,16 +142,22 @@ def require_role(*allowed_roles: Role):
 
 
 class AccountView(BaseModel):
+    """GET /auth/me: the caller plus the record their account is linked to (KAN-69)."""
+
     id: uuid.UUID
     role: Role
     teacher_id: int | None = None
     student_id: int | None = None
-    degree_ids: list[int] = Field(default_factory=list)
+    # Only directors have degrees (KAN-60).
+    degree_ids: list[int] | None = None
+
 
 def _account(user: CurrentUser, session: Session) -> AppUser:
+    # Already loaded by get_current_user in this session, so no extra query.
     return session.get(AppUser, user.id)
 
 
+# teacher_id, student_id and degree_ids are left out when empty, as in the KAN-44 contract.
 @router.get("/me", response_model=AccountView, response_model_exclude_none=True)
 def read_current_user(
     user: Annotated[CurrentUser, Depends(get_current_user)],
@@ -163,9 +169,7 @@ def read_current_user(
         role=user.role,
         teacher_id=account.teacher_id,
         student_id=account.student_id,
-        degree_ids=[
-            degree.id for degree in account.degrees
-        ] if user.role == "director" else [],
+        degree_ids=user.degree_ids if user.role == "director" else None,
     )
 
 
@@ -173,6 +177,7 @@ def get_current_teacher(
     user: Annotated[CurrentUser, Depends(get_current_user)],
     session: Annotated[Session, Depends(get_session)],
 ) -> Teacher:
+    """The teacher record of the signed-in teacher (for KAN-58's endpoints)."""
     if user.role != "teacher":
         raise HTTPException(403, "Only teachers can use this.")
     teacher = _account(user, session).teacher
@@ -185,6 +190,11 @@ def get_current_student(
     user: Annotated[CurrentUser, Depends(get_current_user)],
     session: Annotated[Session, Depends(get_session)],
 ) -> Student:
+    """The student profile of the signed-in student (for KAN-59's /students/me endpoints).
+
+    It is loaded in the request's database session, so an endpoint can pass it
+    straight to the student services together with its own `session`.
+    """
     if user.role != "student":
         raise HTTPException(403, "Only students can use this.")
     student = _account(user, session).student

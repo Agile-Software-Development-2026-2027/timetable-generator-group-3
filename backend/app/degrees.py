@@ -110,14 +110,14 @@ def create_degree(
         for year_number in range(1, data.years + 1)
     ]
     session.add(degree)
-    
+    # The director who creates a degree manages it (KAN-60).
     director = session.get(AppUser, user.id)
-    director.degrees.append(degree)
+    if director is not None:
+        director.degrees.append(degree)
     session.commit()
-    
     user.degree_ids.append(degree.id)
-    
     return get_degree(degree.id, session, user)
+
 
 @router.get("/{degree_id}", response_model=DegreeView)
 def get_degree(
@@ -132,7 +132,6 @@ def get_degree(
     )
     if degree is None:
         raise HTTPException(404, "Degree not found.")
-        
     require_degree_access(degree_id, user)
     year_ids = [year.id for year in degree.years]
     course_counts = {}
@@ -185,7 +184,7 @@ def update_degree(
     degree_id: int,
     data: DegreeInput,
     session: Database,
-    user: Annotated[CurrentUser, Depends(get_current_user)],
+    user: Annotated[CurrentUser, Depends(require_role("director"))],
 ) -> DegreeView:
     require_degree_access(degree_id, user)
     degree = session.get(Degree, degree_id)
@@ -251,7 +250,13 @@ def update_degree(
             if number not in present_semesters:
                 year.semesters.append(Semester(number=number))
         year.semesters.sort(key=lambda semester: semester.number)
-    session.commit()
+    try:
+        session.commit()
+    except IntegrityError as error:
+        session.rollback()
+        raise HTTPException(
+            409, "The degree structure is referenced by existing records."
+        ) from error
     return get_degree(degree_id, session, user)
 
 
@@ -259,12 +264,11 @@ def update_degree(
 def delete_degree(
     degree_id: int,
     session: Database,
-    user: Annotated[CurrentUser, Depends(get_current_user)],
+    user: Annotated[CurrentUser, Depends(require_role("director"))],
 ) -> None:
     degree = session.get(Degree, degree_id)
     if degree is None:
         raise HTTPException(404, "Degree not found.")
-            
     require_degree_access(degree_id, user)
     if session.scalar(select(Course.id).where(Course.degree_id == degree_id).limit(1)):
         raise HTTPException(409, "A degree with courses cannot be deleted.")

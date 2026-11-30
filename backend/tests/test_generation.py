@@ -1,15 +1,37 @@
 """KAN-15 endpoint integration checks (uses the project's SQLite test fixtures)."""
-import pytest
+"""KAN-15 endpoint integration checks (uses the project's SQLite test fixtures)."""
+
 from datetime import time
 from types import SimpleNamespace
 
+import pytest
+
 from app.engine.facts import Problem
 from app.engine.reasons import unscheduled_course_reason
-from app.models import Course, Degree, Room, ScheduleSession, Semester, Year
-
+from app.models import (
+    AppUser,
+    Course,
+    Degree,
+    Room,
+    ScheduleSession,
+    Semester,
+    SlotConfig,
+    Year,
+)
+    
 @pytest.fixture
-def director_client(auth_client):
-    return auth_client("director")
+def director_client(auth_client, session, course):
+    director = auth_client("director")
+    user = session.query(AppUser).filter_by(role="director").one()
+    user.degrees.append(session.get(Degree, course.degree_id))
+    session.commit()
+    return director
+
+    
+def _minutes(value):
+    hours, minutes, _ = (int(part) for part in value.split(":"))
+    return hours * 60 + minutes
+
 
 def test_generation_creates_exact_hours_and_can_regenerate(director_client, session, course):
     session.add(Room(code="MT1", capacity=110, is_lab=False, has_projector=True))
@@ -179,3 +201,191 @@ def test_clear_removes_only_selected_degree_and_allows_regenerate(director_clien
 def test_clear_requires_existing_degree(director_client):
     assert director_client.delete("/timetable/sessions").status_code == 422
     assert director_client.delete("/timetable/sessions?degree_id=99999").status_code == 404
+
+def test_generation_preserves_other_semesters_in_same_degree(
+    director_client, session, course,
+):
+    room = Room(code="MT1", capacity=110, is_lab=False, has_projector=True)
+    other_semester = Semester(number=2, year_id=course.year_id)
+    session.add_all([room, other_semester])
+    session.flush()
+
+    other_course = Course(
+        name="Other semester course",
+        degree_id=course.degree_id,
+        year_id=course.year_id,
+        semester_id=other_semester.id,
+        weekly_hours=2,
+        enrolled_students=30,
+    )
+    session.add(other_course)
+    session.flush()
+
+    existing_session = ScheduleSession(
+        course_id=other_course.id,
+        room_id=room.id,
+        weekday=4,
+        start_time=time(14),
+        end_time=time(16),
+    )
+    session.add(existing_session)
+    session.commit()
+
+    result = director_client.post(
+        "/timetable/generate",
+        json={
+            "degree_id": course.degree_id,
+            "semester_id": course.semester_id,
+        },
+    )
+
+    assert result.status_code == 200, result.text
+
+    saved = director_client.get("/timetable/sessions").json()
+    other_sessions = [
+        item for item in saved if item["course_id"] == other_course.id
+    ]
+
+    assert len(other_sessions) == 1
+    assert other_sessions[0]["weekday"] == 4
+    assert other_sessions[0]["start_time"] == "14:00:00"
+
+def test_generation_rejects_semester_from_another_degree(
+    director_client, session, course,
+):
+    other_degree = Degree(name="Mathematics")
+    other_year = Year(number=1, degree=other_degree)
+    other_semester = Semester(number=1, year=other_year)
+
+    session.add(other_degree)
+    session.commit()
+
+    response = director_client.post(
+        "/timetable/generate",
+        json={
+            "degree_id": course.degree_id,
+            "semester_id": other_semester.id,
+        },
+    )
+
+    assert response.status_code == 404
+    assert response.json()["detail"] == "Semester not found in selected degree."
+
+def test_generation_saves_real_start_and_end_of_multi_block_sessions(
+    director_client, session, course,
+):
+    session.add_all([
+        Room(code="MT1", capacity=110, is_lab=False, has_projector=True),
+        SlotConfig(
+            id=1,
+            working_days="[0,1,2,3,4]",
+            start_time=time(9),
+            end_time=time(18),
+            block_minutes=30,
+        ),
+    ])
+    session.commit()
+
+    result = director_client.post(
+        "/timetable/generate",
+        json={
+            "degree_id": course.degree_id,
+            "semester_id": course.semester_id,
+        },
+    )
+
+    assert result.status_code == 200, result.text
+    assert result.json()["sessions_created"] == course.weekly_hours
+
+    saved = [
+        s for s in director_client.get("/timetable/sessions").json()
+        if s["course_id"] == course.id
+    ]
+
+    assert len(saved) == course.weekly_hours
+
+    for item in saved:
+        assert _minutes(item["end_time"]) - _minutes(item["start_time"]) == 60
+        assert _minutes(item["start_time"]) % 30 == 0
+
+    total = sum(
+        _minutes(s["end_time"]) - _minutes(s["start_time"])
+        for s in saved
+    )
+    assert total == course.weekly_hours * 60
+
+def test_total_sessions_counts_only_the_generated_semester_in_sessions(
+    director_client, session, course,
+):
+    other_semester = Semester(number=2, year_id=course.year_id)
+    session.add_all([Room(code="MT1", capacity=110), other_semester])
+    session.flush()
+
+    session.add_all([
+        Course(
+            name="Long sessions",
+            degree_id=course.degree_id,
+            year_id=course.year_id,
+            semester_id=course.semester_id,
+            weekly_hours=6,
+            enrolled_students=30,
+            session_duration_minutes=120,
+        ),
+        Course(
+            name="Other semester",
+            degree_id=course.degree_id,
+            year_id=course.year_id,
+            semester_id=other_semester.id,
+            weekly_hours=5,
+            enrolled_students=30,
+        ),
+    ])
+    session.commit()
+
+    result = director_client.post("/timetable/generate", json={
+        "degree_id": course.degree_id,
+        "semester_id": course.semester_id,
+    })
+
+    assert result.status_code == 200, result.text
+    assert result.json()["total_sessions"] == 7
+
+def test_grid_capacity_reason_explains_rounded_up_sessions():
+    """KAN-77: 60-minute sessions on a 90-minute grid take a whole slot each."""
+    course = SimpleNamespace(
+        id=1,
+        name="Virtual Reality",
+        semester_id=1,
+        weekly_hours=3,
+        session_duration_minutes=60,
+        enrolled_students=20,
+        requires_lab=False,
+        requires_projector=False,
+        teachers=[],
+    )
+    room = SimpleNamespace(
+        id=1,
+        code="MT1",
+        capacity=100,
+        is_lab=False,
+        has_projector=False,
+    )
+    slots = {
+        (0, 0): (time(8, 30), time(10)),
+        (0, 1): (time(10), time(11, 30)),
+    }
+    problem = Problem(
+        courses=[course],
+        rooms=[room],
+        slots=slots,
+        facts="",
+        group_capacity={1: 2},
+        session_blocks={1: 1},
+        sessions_per_week={1: 3},
+    )
+
+    assert unscheduled_course_reason(problem, course, None) == (
+        "Grid capacity: Grid has 2 slots of 90 min; this semester needs 3 slots. "
+        "Sessions of 60 minutes are rounded up to whole 90-minute slots."
+    )
+    

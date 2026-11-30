@@ -35,7 +35,10 @@ def test_list_courses(director_client, course):
 def test_create_list_update_and_delete_session(director_client, course):
     room = director_client.post("/rooms", json={"code": "MT1", "capacity": 110}).json()
 
-    created = director_client.post("/timetable/sessions", json=session_payload(course.id))
+    created = director_client.post(
+        "/timetable/sessions",
+        json=session_payload(course.id, room_id=room["id"]),
+    )
     assert created.status_code == 201, created.text
     session_id = created.json()["id"]
     assert director_client.get("/timetable/sessions").json() == [created.json()]

@@ -10,6 +10,7 @@ from app.auth import (
     CurrentUser,
     get_current_user,
     require_degree_access,
+    require_director,
     require_role,
 )
 from app.database import get_session

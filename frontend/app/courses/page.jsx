@@ -19,6 +19,7 @@ const emptyForm = {
   enrolled_students: 1,
   requires_lab: false,
   requires_projector: false,
+  requires_computers: false,
 };
 
 export default function CoursesPage() {
@@ -205,6 +206,7 @@ export default function CoursesPage() {
       enrolled_students: course.enrolled_students,
       requires_lab: course.requires_lab,
       requires_projector: course.requires_projector,
+      requires_computers: course.requires_computers,
     });
 
     setFormYears(years);
@@ -526,6 +528,10 @@ export default function CoursesPage() {
                     <input className="form-check-input" type="checkbox" checked={form.requires_projector} onChange={(event) => setForm({ ...form, requires_projector: event.target.checked })} />
                     <span className="form-check-label">Requires projector</span>
                   </label>
+                  <label className="form-check">
+                    <input className="form-check-input" type="checkbox" checked={form.requires_computers} onChange={(event) => setForm({ ...form, requires_computers: event.target.checked })} />
+                    <span className="form-check-label">Requires computers</span>
+                  </label>
                 </fieldset>
                 <div className="degree-form-modal-actions course-form-actions">
                   <button type="button" className="btn btn-light" onClick={closeForm}>Cancel</button>
@@ -625,6 +631,7 @@ export default function CoursesPage() {
                   const requirements = [];
                   if (course.requires_lab) requirements.push("Lab / PCs");
                   if (course.requires_projector) requirements.push("Projector");
+                  if (course.requires_computers) requirements.push("Computers");
                   const courseTeachers = assignedTeachers.get(course.id) ?? [];
 
                   return (

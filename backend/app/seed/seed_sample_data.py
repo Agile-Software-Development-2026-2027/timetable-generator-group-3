@@ -94,6 +94,9 @@ def validate(data):
             )
         if type(course["requires_lab"]) is not bool:
             raise ValueError(f"{course['name']}: requires_lab must be boolean")
+        # Optional, so existing datasets keep working (KAN-65).
+        if type(course.get("requires_computers", False)) is not bool:
+            raise ValueError(f"{course['name']}: requires_computers must be boolean")
         assigned = course["teacher_ids"]
         if not assigned:
             raise ValueError(f"{course['name']} has no teachers")
@@ -205,6 +208,10 @@ def load_dataset(session: Session, data: dict, *, reuse_existing_rooms: bool = F
                   "session_duration_minutes": item.get("session_duration_minutes", 60),
                   "enrolled_students": item["enrolled_students"],
                   "requires_lab": item["requires_lab"]}
+        # Only set when the dataset says so: a re-import of a file without it must
+        # not clash with a course whose requirement was set in the app.
+        if "requires_computers" in item:
+            values["requires_computers"] = item["requires_computers"]
         course = get_or_create(session, Course, {"semester_id": semester.id, "name": item["name"]}, values)
         assigned = {t.identifier for t in course.teachers}
         for identifier in item["teacher_ids"]:

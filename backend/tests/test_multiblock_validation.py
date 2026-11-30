@@ -13,12 +13,12 @@ def make_problem(courses, slots=4, busy_rooms=(), buffer_slots=0, rooms=None):
     """One day of 1-hour slots from 09:00; courses are (id, sessions, blocks)."""
     course_objects = [
         NS(id=i, weekly_hours=n * b, semester_id=1, enrolled_students=20,
-           requires_lab=False, requires_projector=False, teachers=[])
+           requires_lab=False, requires_projector=False, requires_computers=False, teachers=[])
         for i, n, b in courses
     ]
     return Problem(
         courses=course_objects,
-        rooms=rooms or [NS(id=1, capacity=40, is_lab=False, has_projector=False)],
+        rooms=rooms or [NS(id=1, capacity=40, is_lab=False, has_projector=False, has_computers=False)],
         slots={(0, s): (time(9 + s), time(10 + s)) for s in range(slots)},
         facts="",
         group_capacity={1: slots},
@@ -70,8 +70,8 @@ def test_busy_reservation_on_second_block_is_rejected():
 
 
 def test_room_transition_buffer_is_measured_from_the_last_block():
-    rooms = [NS(id=1, capacity=40, is_lab=False, has_projector=False),
-             NS(id=2, capacity=40, is_lab=False, has_projector=False)]
+    rooms = [NS(id=1, capacity=40, is_lab=False, has_projector=False, has_computers=False),
+             NS(id=2, capacity=40, is_lab=False, has_projector=False, has_computers=False)]
     problem = make_problem([(1, 1, 2), (2, 1, 1)], slots=5, buffer_slots=1, rooms=rooms)
 
     # Course 1 covers slots 0-1; course 2 starts right after in another room.

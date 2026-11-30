@@ -234,6 +234,7 @@ def add_conflicting_course(session, course, same_group=False):
         ("capacity", "capacity"),
         ("lab", "laboratory"),
         ("projector", "projector"),
+        ("computers", "requires computers"),
         ("room_overlap", "already used"),
         ("teacher_overlap", "already teaching"),
         ("group_overlap", "student group"),
@@ -283,6 +284,10 @@ def test_manual_session_rejects_hard_constraint(
     elif constraint == "projector":
         course.requires_projector = True
         room.has_projector = False
+
+    elif constraint == "computers":
+        course.requires_computers = True
+        room.has_computers = False
 
     elif constraint == "missing_room":
         payload["room_id"] = None

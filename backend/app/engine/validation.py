@@ -33,6 +33,12 @@ def room_conflicts(course, room) -> list[str]:
             f"Course {course.id} requires a projector."
         )
 
+    # KAN-65: used by the solver check and by manual edits (KAN-61).
+    if course.requires_computers and not room.has_computers:
+        conflicts.append(
+            f"Course {course.id} requires computers."
+        )
+
     return conflicts
 
 

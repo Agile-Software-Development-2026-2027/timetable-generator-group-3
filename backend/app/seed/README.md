@@ -31,6 +31,10 @@ python -m app.seed.seed_sample_data --all
 Create another JSON file under `app/seed/data/` using `ai_cs.json` as a template.
 Run `--file` for that dataset or `--all` for every dataset; no Python changes needed.
 
+A course may set `"requires_computers": true` so it is only scheduled in rooms
+with `has_computers` (KAN-65). The field is optional; without it a new course
+does not require computers, and an existing course keeps its value.
+
 ## Validation and safety
 
 The loader checks dataset fields, links courses to their academic structure and

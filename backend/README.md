@@ -25,7 +25,7 @@ The main entities and one association table (see `app/models.py`):
 | Degree   | `name` (unique, non-empty)                                                 |
 | Year     | `number` (unique per degree) → belongs to a Degree                         |
 | Semester | `number` (unique per year) → belongs to a Year                             |
-| Course   | `name`, `weekly_hours` (>0), `enrolled_students` (>0), `requires_lab`      |
+| Course   | `name`, `weekly_hours` (>0), `enrolled_students` (>0), `requires_lab`, `requires_projector`, `requires_computers` |
 | Teacher  | `name`, `identifier` (unique)                                              |
 | Room     | `code` (unique), `capacity` (>0), `has_projector`, `has_computers`, `is_lab` |
 | AppUser  | `id` (= Supabase `auth.users.id`), `role` (`director`/`teacher`/`student`) |

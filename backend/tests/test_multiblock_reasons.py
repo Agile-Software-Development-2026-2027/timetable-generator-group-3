@@ -10,14 +10,14 @@ from app.engine.reasons import unscheduled_course_reason
 def make_course(course_id, sessions=1, blocks=2):
     return NS(id=course_id, name=f"Course {course_id}", semester_id=1,
               weekly_hours=sessions * blocks, enrolled_students=20,
-              requires_lab=False, requires_projector=False, teachers=[])
+              requires_lab=False, requires_projector=False, requires_computers=False, teachers=[])
 
 
 def make_problem(courses, slots=4, rooms=1, buffer_slots=0, busy_rooms=()):
     """One day of 1-hour slots from 09:00; each course is (course, sessions, blocks)."""
     return Problem(
         courses=[c for c, _, _ in courses],
-        rooms=[NS(id=r, code=f"R{r}", capacity=100, is_lab=False, has_projector=False)
+        rooms=[NS(id=r, code=f"R{r}", capacity=100, is_lab=False, has_projector=False, has_computers=False)
                for r in range(1, rooms + 1)],
         slots={(0, s): (time(9 + s), time(10 + s)) for s in range(slots)},
         facts="",

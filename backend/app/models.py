@@ -64,9 +64,9 @@ class Degree(Base):
         order_by="Year.number",
     )
     directors: Mapped[list["AppUser"]] = relationship(
-    secondary=director_degree,
-    back_populates="degrees",
-)
+        secondary=director_degree,
+        back_populates="degrees",
+    )
 
     __table_args__ = (
         CheckConstraint("length(trim(name)) > 0", name="ck_degree_name_not_empty"),
@@ -365,9 +365,19 @@ class AppUser(Base):
     )
 
     degrees: Mapped[list["Degree"]] = relationship(
-    secondary=director_degree,
-    back_populates="directors",
-)
+        secondary=director_degree,
+        back_populates="directors",
+    )
+
+    # KAN-69: link teacher and student accounts to their domain records.
+    teacher_id: Mapped[int | None] = mapped_column(
+        ForeignKey("teacher.id", ondelete="CASCADE"), unique=True
+    )
+    student_id: Mapped[int | None] = mapped_column(
+        ForeignKey("student.id", ondelete="CASCADE"), unique=True
+    )
+    teacher: Mapped["Teacher | None"] = relationship()
+    student: Mapped["Student | None"] = relationship()
 
     __table_args__ = (
         CheckConstraint(

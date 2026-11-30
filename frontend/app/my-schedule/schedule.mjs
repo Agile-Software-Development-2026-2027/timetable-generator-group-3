@@ -25,6 +25,20 @@ export function preferenceMatch(session, entries) {
   return covered >= end - start ? "full" : "partial";
 }
 
+// The timetable repeats every week of a semester, and first- and second-semester
+// courses never run at the same time: group the sessions by semester number.
+export function sessionsBySemester(sessions, courses) {
+  const semesterOf = new Map(courses.map((course) => [course.id, course.semester]));
+  const groups = new Map();
+  for (const session of sessions) {
+    const semester = semesterOf.get(session.course_id);
+    if (semester === undefined) continue;
+    groups.set(semester, [...(groups.get(semester) ?? []), session]);
+  }
+  return [...groups.entries()].sort(([a], [b]) => a - b)
+    .map(([semester, items]) => ({ semester, sessions: items }));
+}
+
 export const PREFERENCE_LABELS = { full: "Preferred slot", partial: "Partly in a preferred slot" };
 
 export function eventsFromSessions(sessions, entries) {

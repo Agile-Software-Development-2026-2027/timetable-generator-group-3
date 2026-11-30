@@ -9,7 +9,7 @@ import { apiRequest } from "../../lib/api.js";
 import {
   DEFAULT_SLOT_CONFIG, SESSION_PAGE_SIZE, getCalendarVisibleRange, getCalendarWeekSettings,
 } from "../calendar/sessions.mjs";
-import { PREFERENCE_LABELS, eventsFromSessions } from "./schedule.mjs";
+import { PREFERENCE_LABELS, eventsFromSessions, sessionsBySemester } from "./schedule.mjs";
 
 // KAN-58: read-only week of the teacher's published sessions (KAN-71). For a
 // teacher, GET /timetable/sessions only returns the published timetable.
@@ -17,6 +17,8 @@ export default function TeacherSchedule({ teacherId, preferencesRevision = 0 }) 
   const [sessions, setSessions] = useState(null);
   const [slotConfig, setSlotConfig] = useState(DEFAULT_SLOT_CONFIG);
   const [entries, setEntries] = useState([]);
+  const [courses, setCourses] = useState([]);
+  const [selectedSemester, setSelectedSemester] = useState(null);
   const [error, setError] = useState("");
 
   useEffect(() => {
@@ -24,10 +26,12 @@ export default function TeacherSchedule({ teacherId, preferencesRevision = 0 }) 
     Promise.all([
       apiRequest(`/timetable/sessions?teacher_id=${teacherId}&page_size=${SESSION_PAGE_SIZE}`),
       apiRequest("/slot-config"),
-    ]).then(([rows, config]) => {
+      apiRequest("/courses"),
+    ]).then(([rows, config, courseRows]) => {
       if (!active) return;
       setSessions(rows);
       setSlotConfig(config);
+      setCourses(courseRows);
     }).catch((failure) => { if (active) setError(failure.message); });
     return () => { active = false; };
   }, [teacherId]);
@@ -55,12 +59,25 @@ export default function TeacherSchedule({ teacherId, preferencesRevision = 0 }) 
 
   const { firstDay, hiddenDays } = getCalendarWeekSettings(slotConfig.working_days);
   const visibleRange = getCalendarVisibleRange(slotConfig);
+  const semesters = sessionsBySemester(sessions, courses);
+  const current = semesters.find((group) => group.semester === selectedSemester) ?? semesters[0];
 
   return <section className="card campus-card timetable-card teacher-schedule" aria-label="My weekly classes">
+    {/* Only the semesters the teacher has classes in. */}
+    <div className="schedule-semester-tabs" role="tablist" aria-label="Semester">
+      {semesters.map((group) => <button key={group.semester} type="button" role="tab"
+        id={`semester-tab-${group.semester}`} aria-selected={group === current}
+        className={`btn btn-sm ${group === current ? "btn-campus" : "btn-outline-secondary"}`}
+        onClick={() => setSelectedSemester(group.semester)}>
+        Semester {group.semester}
+      </button>)}
+    </div>
+    {/* The timetable repeats every week: weekday names only, no dates or navigation. */}
     <FullCalendar plugins={[timeGridPlugin, listPlugin, breezyThemePlugin]}
       initialView="timeGridWeek" firstDay={firstDay} hiddenDays={hiddenDays}
-      headerToolbar={{ left: "prev,next today", center: "title", right: "timeGridWeek,listWeek" }}
-      events={eventsFromSessions(sessions, entries)} allDaySlot={false}
+      headerToolbar={{ left: "", center: "", right: "timeGridWeek,listWeek" }}
+      dayHeaderFormat={{ weekday: "long" }} listDayFormat={{ weekday: "long" }} listDayAltFormat={false}
+      events={eventsFromSessions(current?.sessions ?? sessions, entries)} allDaySlot={false}
       slotMinTime={visibleRange.min} slotMaxTime={visibleRange.max} slotDuration="00:30:00"
       editable={false} selectable={false} eventStartEditable={false} eventDurationEditable={false}
       eventClass="timetable-session-event" height="auto"

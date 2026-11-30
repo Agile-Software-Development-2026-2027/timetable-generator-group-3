@@ -17,7 +17,7 @@ def _add_draft(session, course, hour=9):
 def test_teacher_only_sees_published_snapshot(session, course, auth_client):
     draft = _add_draft(session, course)
     teacher = auth_client("teacher")
-    director = auth_client("director")
+    director = auth_client("director", degree_ids=[course.degree_id])
     degree = course.degree_id
     path = f"/timetable/sessions?degree_id={degree}"
 
@@ -58,7 +58,7 @@ def test_student_cannot_request_draft(session, course, auth_client, client):
 
 def test_publish_empty_draft_clears_published(session, course, auth_client):
     draft = _add_draft(session, course)
-    director = auth_client("director")
+    director = auth_client("director", degree_ids=[course.degree_id])
     teacher = auth_client("teacher")
     path = f"/timetable/publish?degree_id={course.degree_id}"
     assert director.post(path).status_code == 200
@@ -70,7 +70,7 @@ def test_publish_empty_draft_clears_published(session, course, auth_client):
 
 def test_student_cannot_bypass_personal_timetable(session, course, auth_client):
     _add_draft(session, course)
-    director = auth_client("director")
+    director = auth_client("director", degree_ids=[course.degree_id])
     student = auth_client("student")
     degree = course.degree_id
 

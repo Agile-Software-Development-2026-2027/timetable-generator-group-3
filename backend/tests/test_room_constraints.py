@@ -43,7 +43,7 @@ def _degree_and_semester(session, director_client, name="Test Degree"):
     session.add(degree)
     session.flush()
 
-    director = session.query(AppUser).filter_by(role="director").one()
+    director = session.get(AppUser, director_client.user_id)
     director.degrees.append(degree)
 
     session.commit()

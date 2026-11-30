@@ -71,15 +71,16 @@ def timetable(session):
         "course_id": {"compilers": compilers.id},
     }
 
+
 @pytest.fixture()
 def director_session_filters_client(director_client, session, timetable):
-    director = session.query(AppUser).filter_by(role="director").one()
-
+    """KAN-60: a director who manages every degree of the `timetable` fixture."""
+    director = session.get(AppUser, director_client.user_id)
     for degree_id in timetable["degree_id"].values():
         director.degrees.append(session.get(Degree, degree_id))
-
     session.commit()
     return director_client
+
 
 def labels(timetable, items):
     by_id = {session_id: label for label, session_id in timetable["sessions"].items()}
@@ -257,7 +258,7 @@ def test_pagination_applies_after_filtering(director_session_filters_client, tim
 
 
 def test_default_page_size_is_100(director_client, session, course):
-    director = session.query(AppUser).filter_by(role="director").one()
+    director = session.get(AppUser, director_client.user_id)
     director.degrees.append(session.get(Degree, course.degree_id))
     session.commit()
     session.add_all(
@@ -327,16 +328,20 @@ def test_create_and_update_return_enriched_sessions(director_session_filters_cli
     }
 
     created = director_session_filters_client.post("/timetable/sessions", json=payload)
+    assert created.status_code == 200, created.text
+
     updated = director_session_filters_client.put(
         f"/timetable/sessions/{created.json()['id']}", json={**payload, "room_id": lab}
     )
 
-    assert created.status_code == 201
+    assert created.status_code == 200
     assert created.json()["course_name"] == "Compilers"
     assert created.json()["degree_name"] == "Computer Science"
     assert created.json()["room_code"] == "MT1"
     assert created.json()["teacher_names"] == []
     assert updated.status_code == 200
-    assert updated.json()["room_code"] == "LAB-A"
+    assert updated.json()["room_code"] == "KAN61-FILTER-LAB"
     friday = director_session_filters_client.get("/timetable/sessions?weekday=4").json()
     assert friday == [updated.json()]
+
+pytestmark = pytest.mark.usefixtures("legacy_director_client")

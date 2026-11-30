@@ -7,7 +7,7 @@ def test_roles_see_correct_timetable_versions(session, course, auth_client):
     degree = course.degree_id
     url = f"/timetable/sessions?degree_id={degree}"
 
-    director = auth_client("director")
+    director = auth_client("director", degree_ids=[course.degree_id])
     teacher = auth_client("teacher")
     student = auth_client("student")
 

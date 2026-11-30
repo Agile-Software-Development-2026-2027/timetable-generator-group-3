@@ -20,16 +20,19 @@ def course_payload(course, **overrides):
 
 @pytest.fixture()
 def director_course_client(director_client, session, course):
-    director = session.query(AppUser).filter_by(role="director").one()
+    """KAN-60: a director who manages the degree of the `course` fixture."""
+    director = session.get(AppUser, director_client.user_id)
     director.degrees.append(session.get(Degree, course.degree_id))
     session.commit()
     return director_client
-    
+
+
+# --- Create -------------------------------------------------------------------
+
 
 def test_create_course(director_course_client, session, course):
-    response = director_course_client.post(
-        "/courses", json=course_payload(course)
-    )
+    response = director_course_client.post("/courses", json=course_payload(course))
+
     assert response.status_code == 201, response.text
     body = response.json()
 
@@ -139,8 +142,8 @@ def test_list_courses_supports_academic_filters(director_course_client, course):
     assert [row["name"] for row in response.json()] == ["Databases"]
 
 
-def test_get_unknown_course_returns_404(director_client):
-    response = director_client.get("/courses/999")
+def test_get_unknown_course_returns_404(director_course_client):
+    response = director_course_client.get("/courses/999")
 
     assert response.status_code == 404
 
@@ -237,8 +240,8 @@ def test_force_delete_course_removes_timetable_sessions(
     assert director_course_client.get(f"/courses/{course.id}").status_code == 404
 
 
-def test_delete_unknown_course_returns_404(director_client):
-    response = director_client.delete("/courses/999")
+def test_delete_unknown_course_returns_404(director_course_client):
+    response = director_course_client.delete("/courses/999")
 
     assert response.status_code == 404
 
@@ -267,3 +270,68 @@ def test_update_course_rejects_year_from_another_degree(
     unchanged = director_course_client.get(f"/courses/{course.id}")
     assert unchanged.status_code == 200
     assert unchanged.json()["degree_id"] == course.degree_id
+
+
+# KAN-51: Configurable course session duration
+
+def test_kan51_session_duration_default(director_course_client, course):
+    payload = course_payload(course)
+
+    response = director_course_client.post("/courses", json=payload)
+
+    assert response.status_code == 201
+    assert response.json()["session_duration_minutes"] == 60
+
+
+def test_kan51_session_duration_custom(director_course_client, course):
+    payload = course_payload(
+        course,
+        session_duration_minutes=120
+    )
+
+    response = director_course_client.post("/courses", json=payload)
+
+    assert response.status_code == 201
+    assert response.json()["session_duration_minutes"] == 120
+
+
+def test_kan51_session_duration_update(director_course_client, course):
+    payload = course_payload(
+        course,
+        session_duration_minutes=120
+    )
+
+    response = director_course_client.put(
+        f"/courses/{course.id}",
+        json=payload
+    )
+
+    assert response.status_code == 200
+    assert response.json()["session_duration_minutes"] == 120
+
+
+@pytest.mark.parametrize(
+    "duration",
+    [0, -30, 70, 100, 12.5, True]
+)
+def test_kan51_session_duration_invalid(director_course_client, course, duration):
+    payload = course_payload(
+        course,
+        session_duration_minutes=duration
+    )
+
+    response = director_course_client.post("/courses", json=payload)
+
+    assert response.status_code == 422
+
+def test_kan51_rejects_non_grid_duration(director_course_client, course):
+    payload = course_payload(
+        course,
+        weekly_hours=6,
+        session_duration_minutes=45,
+    )
+
+    response = director_course_client.post("/courses", json=payload)
+
+    assert response.status_code == 422
+    assert "grid block" in response.json()["detail"]

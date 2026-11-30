@@ -7,10 +7,19 @@ import pytest
 from app.engine.engine import Assignment, Solution
 from app.engine.facts import Problem, session_lengths
 from app.engine.validation import InvalidScheduleError, validate_solution
-from app.models import Room, SlotConfig
+from app.models import AppUser, Degree, Room, SlotConfig
 from tests.test_courses import course_payload
 
 pytestmark = pytest.mark.usefixtures("legacy_director_client")
+
+
+@pytest.fixture()
+def course(course, session, legacy_director_client):
+    """KAN-60: the signed-in director manages the course's degree."""
+    director = session.get(AppUser, legacy_director_client.user_id)
+    director.degrees.append(session.get(Degree, course.degree_id))
+    session.commit()
+    return course
 
 
 @pytest.mark.parametrize(

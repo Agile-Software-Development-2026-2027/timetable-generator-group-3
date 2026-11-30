@@ -5,6 +5,14 @@ from fastapi.testclient import TestClient
 from app.main import app
 from app.models import AppUser, Degree
 
+
+def manage_degree(session, director_client, course):
+    """KAN-60: let the test director manage the degree of the `course` fixture."""
+    director = session.get(AppUser, director_client.user_id)
+    director.degrees.append(session.get(Degree, course.degree_id))
+    session.commit()
+
+
 def test_create_degree_generates_years_and_semesters(director_client):
     response = director_client.post(
         "/degrees",
@@ -60,12 +68,8 @@ def test_list_degrees_reports_course_count(director_client):
     assert physics["years"] == 1
 
 
-def test_degree_details_reports_per_year_course_counts_after_adding_year(
-    director_client, course, session
-):
-    director = session.query(AppUser).filter_by(role="director").one()
-    director.degrees.append(session.get(Degree, course.degree_id))
-    session.commit()
+def test_degree_details_reports_per_year_course_counts_after_adding_year(director_client, session, course):
+    manage_degree(session, director_client, course)
     degree_id = course.degree_id
     details = director_client.get(f"/degrees/{degree_id}")
     assert details.status_code == 200
@@ -107,10 +111,8 @@ def test_delete_degree(director_client):
     assert director_client.get(f"/degrees/{created['id']}").status_code == 404
 
 
-def test_list_degrees_keeps_course_counts_separate(director_client, course, session):
-    director = session.query(AppUser).filter_by(role="director").one()
-    director.degrees.append(session.get(Degree, course.degree_id))
-    session.commit()
+def test_list_degrees_keeps_course_counts_separate(director_client, session, course):
+    manage_degree(session, director_client, course)
     created = director_client.post(
         "/degrees",
         json={"name": "Mathematics", "years": 1},
@@ -124,6 +126,166 @@ def test_list_degrees_keeps_course_counts_separate(director_client, course, sess
 
     assert degrees["Computer Science"]["courses"] == 1
     assert degrees["Mathematics"]["courses"] == 0
+
+
+def test_kan59_delete_degree_with_students(auth_client):
+    director = auth_client("director")
+
+    response = director.post(
+        "/degrees",
+        json={"name": "Student Degree", "years": 2},
+    )
+    assert response.status_code == 201
+    degree = response.json()
+
+    response = director.post(
+        "/students",
+        json={
+            "name": "Alice Student",
+            "student_number": "KAN59001",
+            "degree_id": degree["id"],
+            "year_id": degree["years"][0]["id"],
+        },
+    )
+    assert response.status_code == 201
+    student_id = response.json()["id"]
+
+    response = director.delete(f"/degrees/{degree['id']}")
+
+    assert response.status_code == 409
+    assert "students" in response.json()["detail"].lower()
+
+    assert director.get(
+        f"/degrees/{degree['id']}"
+    ).status_code == 200
+
+    assert director.get(
+        f"/students/{student_id}"
+    ).status_code == 200
+
+
+def test_kan59_remove_year_with_students(auth_client):
+    director = auth_client("director")
+
+    response = director.post(
+        "/degrees",
+        json={"name": "Protected Academic Year", "years": 2},
+    )
+    assert response.status_code == 201
+    degree = response.json()
+
+    response = director.post(
+        "/students",
+        json={
+            "name": "Second Year Student",
+            "student_number": "KAN59002",
+            "degree_id": degree["id"],
+            "year_id": degree["years"][1]["id"],
+        },
+    )
+    assert response.status_code == 201
+    student_id = response.json()["id"]
+
+    response = director.put(
+        f"/degrees/{degree['id']}",
+        json={
+            "name": degree["name"],
+            "years": 1,
+            "semesters_per_year": 2,
+        },
+    )
+
+    assert response.status_code == 409
+    assert "students" in response.json()["detail"].lower()
+
+    current = director.get(f"/degrees/{degree['id']}")
+
+    assert current.status_code == 200
+    assert len(current.json()["years"]) == 2
+
+    student = director.get(f"/students/{student_id}")
+
+    assert student.status_code == 200
+    assert student.json()["year_id"] == degree["years"][1]["id"]
+
+
+def test_kan59_remove_empty_year(auth_client):
+    director = auth_client("director")
+
+    response = director.post(
+        "/degrees",
+        json={"name": "Degree With Empty Year", "years": 2},
+    )
+    assert response.status_code == 201
+    degree = response.json()
+
+    response = director.post(
+        "/students",
+        json={
+            "name": "First Year Student",
+            "student_number": "KAN59003",
+            "degree_id": degree["id"],
+            "year_id": degree["years"][0]["id"],
+        },
+    )
+    assert response.status_code == 201
+    student_id = response.json()["id"]
+
+    response = director.put(
+        f"/degrees/{degree['id']}",
+        json={
+            "name": degree["name"],
+            "years": 1,
+            "semesters_per_year": 2,
+        },
+    )
+
+    assert response.status_code == 200
+    assert len(response.json()["years"]) == 1
+    assert response.json()["years"][0]["id"] == degree["years"][0]["id"]
+
+    assert director.get(
+        f"/students/{student_id}"
+    ).status_code == 200
+
+
+def test_kan59_delete_degree_after_removing_students(auth_client):
+    director = auth_client("director")
+
+    response = director.post(
+        "/degrees",
+        json={"name": "Removable Student Degree", "years": 1},
+    )
+    assert response.status_code == 201
+    degree = response.json()
+
+    response = director.post(
+        "/students",
+        json={
+            "name": "Temporary Student",
+            "student_number": "KAN59004",
+            "degree_id": degree["id"],
+            "year_id": degree["years"][0]["id"],
+        },
+    )
+    assert response.status_code == 201
+    student_id = response.json()["id"]
+
+    assert director.delete(
+        f"/degrees/{degree['id']}"
+    ).status_code == 409
+
+    assert director.delete(
+        f"/students/{student_id}"
+    ).status_code == 204
+
+    assert director.delete(
+        f"/degrees/{degree['id']}"
+    ).status_code == 204
+
+    assert director.get(
+        f"/degrees/{degree['id']}"
+    ).status_code == 404
 
 
 def test_directors_only_see_assigned_degrees(

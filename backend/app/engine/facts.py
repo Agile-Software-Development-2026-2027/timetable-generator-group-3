@@ -60,6 +60,8 @@ class Problem:
     teacher_workloads: dict[int, TeacherWorkload] = field(default_factory=dict)
     external_teaching: set[tuple[int, int, int]] = field(default_factory=set)
 
+    existing_sessions: list[ScheduleSession] = field(default_factory=list)
+
     def session_lengths(self, course) -> list[int]:
         """Blocks of every weekly session of a course, longest first."""
         parts = self.session_parts.get(course.id)
@@ -246,7 +248,31 @@ def workload_facts(
     return lines
 
 
-def build_problem(session: Session, degree_id: int, semester_id: int | None) -> Problem:
+def lock_timetable_rooms(session: Session) -> None:
+    """Serialize timetable generation and manual edits in PostgreSQL.
+
+    Acquire shared room locks in a consistent order and hold them
+    until the surrounding database transaction finishes.
+    """
+    session.scalars(
+        select(Room).order_by(Room.id).with_for_update()
+    ).all()
+
+
+def build_problem(
+    session: Session,
+    degree_id: int,
+    semester_id: int | None,
+    *,
+    manual_edit: bool = False,
+    exclude_session_id: int | None = None,
+) -> Problem:
+    """Build scheduling facts for generation or manual session validation.
+
+    Generation replaces sessions belonging to the selected courses.
+    Manual editing preserves existing sessions and excludes only the
+    session being updated.
+    """
     query = select(Course).options(selectinload(Course.teachers)).where(
         Course.degree_id == degree_id
     ).order_by(Course.id)
@@ -308,7 +334,8 @@ def build_problem(session: Session, degree_id: int, semester_id: int | None) -> 
     for blocks in sorted(lengths_in_use):
         lines.extend(f"fits({blocks},{day},{index})." for day, index in start_slots(slots, blocks))
 
-    # Exclude ALL sessions for courses in this scope: they will be replaced.
+    # Generation replaces selected courses. Manual editing preserves
+    # every existing session except the session being updated.
     selected_ids = {c.id for c in courses}
     external = session.scalars(
         select(ScheduleSession)
@@ -319,9 +346,17 @@ def build_problem(session: Session, degree_id: int, semester_id: int | None) -> 
     busy_teachers: set[tuple[int, int, int]] = set()
     busy_groups: set[tuple[int, int, int]] = set()
     external_teaching: set[tuple[int, int, int]] = set()
+    existing_sessions: list[ScheduleSession] = []
     for existing in external:
-        if existing.course_id in selected_ids:
+        if manual_edit:
+            if existing.id == exclude_session_id:
+                continue
+        elif existing.course_id in selected_ids:
             continue
+
+        if manual_edit:
+            existing_sessions.append(existing)
+
         for (day, index), (start, end) in slots.items():
             if existing.weekday != day:
                 continue
@@ -367,4 +402,5 @@ def build_problem(session: Session, degree_id: int, semester_id: int | None) -> 
         block_minutes=config.block_minutes,
         teacher_workloads=workloads,
         external_teaching=external_teaching,
+        existing_sessions=existing_sessions,
     )

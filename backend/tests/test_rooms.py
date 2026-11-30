@@ -425,5 +425,3 @@ def test_timetable_session_rejects_unknown_room(director_room_client, course):
 
     assert response.status_code == 404
     assert response.json()["detail"] == "Room not found."
-
-pytestmark = pytest.mark.usefixtures("legacy_director_client")

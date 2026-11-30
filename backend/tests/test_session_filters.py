@@ -328,7 +328,7 @@ def test_create_and_update_return_enriched_sessions(director_client, timetable):
     assert created.json()["room_code"] == "MT1"
     assert created.json()["teacher_names"] == []
     assert updated.status_code == 200
-    assert updated.json()["room_code"] == "LAB-A"
+    assert updated.json()["room_code"] == "KAN61-FILTER-LAB"
     friday = director_client.get("/timetable/sessions?weekday=4").json()
     assert friday == [updated.json()]
 

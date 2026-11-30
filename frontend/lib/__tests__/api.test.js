@@ -59,6 +59,50 @@ describe("apiRequest", () => {
     await expect(apiRequest("/rooms")).rejects.toThrow("Code is required. Capacity must be positive.");
   });
 
+  it("preserves KAN-61 conflict messages and HTTP status", async () => {
+    const conflicts = [
+      "Room MT1 is already used by another course.",
+      "Teacher Rossi is unavailable.",
+    ];
+
+    global.fetch = vi.fn(() => reply({ detail: conflicts }, 409));
+
+    await expect(
+      apiRequest("/timetable/sessions/1", {
+        method: "PUT",
+        body: "{}",
+      })
+    ).rejects.toMatchObject({
+      status: 409,
+      message: conflicts.join(" "),
+      body: { detail: conflicts },
+    });
+  });
+
+  it("supports both string and structured validation messages", async () => {
+    global.fetch = vi.fn(() => reply({
+      detail: [
+        "Room capacity is insufficient.",
+        { msg: "Invalid session time." },
+      ],
+    }, 409));
+
+    await expect(apiRequest("/timetable/sessions")).rejects.toThrow(
+      "Room capacity is insufficient. Invalid session time."
+    );
+  });
+
+  it("handles malformed or empty conflict details", async () => {
+    global.fetch = vi.fn(() => reply({
+      detail: [null, {}, ""],
+    }, 409));
+
+    await expect(apiRequest("/timetable/sessions")).rejects.toMatchObject({
+      status: 409,
+      message: "Request failed (409).",
+    });
+  });
+
   it("falls back to the status when the body has no message", async () => {
     global.fetch = vi.fn(() => reply(undefined, 500));
     await expect(apiRequest("/rooms")).rejects.toMatchObject({ message: "Request failed (500).", status: 500 });

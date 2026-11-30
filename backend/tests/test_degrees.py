@@ -100,3 +100,150 @@ def test_delete_degree(director_client):
     created = director_client.post("/degrees", json={"name": "History", "years": 1}).json()
     assert director_client.delete(f"/degrees/{created['id']}").status_code == 204
     assert director_client.get(f"/degrees/{created['id']}").status_code == 404
+
+def test_list_degrees_keeps_course_counts_separate(director_client, course):
+    created = director_client.post(
+        "/degrees",
+        json={"name": "Mathematics", "years": 1},
+    )
+    assert created.status_code == 201
+
+    response = director_client.get("/degrees")
+    assert response.status_code == 200
+
+    degrees = {degree["name"]: degree for degree in response.json()}
+
+    assert degrees["Computer Science"]["courses"] == 1
+    assert degrees["Mathematics"]["courses"] == 0
+
+
+def test_kan59_delete_degree_with_students(director_client):
+    response = director_client.post(
+        "/degrees",
+        json={"name": "Student Degree", "years": 2},
+    )
+    assert response.status_code == 201
+    degree = response.json()
+
+    response = director_client.post(
+        "/students",
+        json={
+            "name": "Alice Student",
+            "student_number": "KAN59001",
+            "degree_id": degree["id"],
+            "year_id": degree["years"][0]["id"],
+        },
+    )
+    assert response.status_code == 201
+    student_id = response.json()["id"]
+
+    response = director_client.delete(f"/degrees/{degree['id']}")
+
+    assert response.status_code == 409
+    assert "students" in response.json()["detail"].lower()
+    assert director_client.get(f"/degrees/{degree['id']}").status_code == 200
+    assert director_client.get(f"/students/{student_id}").status_code == 200
+
+
+def test_kan59_remove_year_with_students(director_client):
+    response = director_client.post(
+        "/degrees",
+        json={"name": "Protected Academic Year", "years": 2},
+    )
+    assert response.status_code == 201
+    degree = response.json()
+
+    response = director_client.post(
+        "/students",
+        json={
+            "name": "Second Year Student",
+            "student_number": "KAN59002",
+            "degree_id": degree["id"],
+            "year_id": degree["years"][1]["id"],
+        },
+    )
+    assert response.status_code == 201
+    student_id = response.json()["id"]
+
+    response = director_client.put(
+        f"/degrees/{degree['id']}",
+        json={
+            "name": degree["name"],
+            "years": 1,
+            "semesters_per_year": 2,
+        },
+    )
+
+    assert response.status_code == 409
+    assert "students" in response.json()["detail"].lower()
+
+    current = director_client.get(f"/degrees/{degree['id']}")
+    assert current.status_code == 200
+    assert len(current.json()["years"]) == 2
+
+    student = director_client.get(f"/students/{student_id}")
+    assert student.status_code == 200
+    assert student.json()["year_id"] == degree["years"][1]["id"]
+
+
+def test_kan59_remove_empty_year(director_client):
+    response = director_client.post(
+        "/degrees",
+        json={"name": "Degree With Empty Year", "years": 2},
+    )
+    assert response.status_code == 201
+    degree = response.json()
+
+    response = director_client.post(
+        "/students",
+        json={
+            "name": "First Year Student",
+            "student_number": "KAN59003",
+            "degree_id": degree["id"],
+            "year_id": degree["years"][0]["id"],
+        },
+    )
+    assert response.status_code == 201
+    student_id = response.json()["id"]
+
+    response = director_client.put(
+        f"/degrees/{degree['id']}",
+        json={
+            "name": degree["name"],
+            "years": 1,
+            "semesters_per_year": 2,
+        },
+    )
+
+    assert response.status_code == 200
+    assert len(response.json()["years"]) == 1
+    assert response.json()["years"][0]["id"] == degree["years"][0]["id"]
+
+    assert director_client.get(f"/students/{student_id}").status_code == 200
+
+
+def test_kan59_delete_degree_after_removing_students(director_client):
+    response = director_client.post(
+        "/degrees",
+        json={"name": "Removable Student Degree", "years": 1},
+    )
+    assert response.status_code == 201
+    degree = response.json()
+
+    response = director_client.post(
+        "/students",
+        json={
+            "name": "Temporary Student",
+            "student_number": "KAN59004",
+            "degree_id": degree["id"],
+            "year_id": degree["years"][0]["id"],
+        },
+    )
+    assert response.status_code == 201
+    student_id = response.json()["id"]
+
+    assert director_client.delete(f"/degrees/{degree['id']}").status_code == 409
+    assert director_client.delete(f"/students/{student_id}").status_code == 204
+    assert director_client.delete(f"/degrees/{degree['id']}").status_code == 204
+    assert director_client.get(f"/degrees/{degree['id']}").status_code == 404
+

@@ -83,6 +83,19 @@ def get_session_view(session_id: int, session: Session) -> SessionView:
     ).one()
     return session_view(*row)
 
+def visible_session_model(user: CurrentUser, version: str | None):
+    """Directors read the draft by default; everyone else only the published timetable."""
+    if user.role == "student":
+        raise HTTPException(
+            403, "Students must use /students/me/timetable."
+        )
+    if user.role != "director" and version == "draft":
+        raise HTTPException(403, "Only directors can read draft timetables.")
+    return (
+        ScheduleSession if user.role == "director" and version != "published"
+        else PublishedSession
+    )
+
 
 @router.get(
     "/timetable/sessions",

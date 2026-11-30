@@ -12,7 +12,7 @@ from typing import Annotated, Any, Literal
 import jwt
 from fastapi import APIRouter, Depends, HTTPException
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
 from app.config import Settings, get_settings
@@ -34,7 +34,7 @@ bearer_scheme = HTTPBearer(auto_error=False)
 class CurrentUser(BaseModel):
     id: uuid.UUID
     role: Role
-    degree_ids: list[int] = []
+    degree_ids: list[int] = Field(default_factory=list)
 
 
 def _not_authenticated() -> HTTPException:

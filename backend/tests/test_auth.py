@@ -84,7 +84,7 @@ def test_me_returns_the_linked_record(client, session, make_token, role, field):
     assert response.json() == {
         "id": str(user.id),
         "role": role,
-        "degree_ids": [],
+        field: getattr(user, field),
     }
 
 def test_auth_client_fixture_logs_in_with_the_given_role(auth_client):

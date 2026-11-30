@@ -71,10 +71,17 @@ def test_director_token_returns_only_id_and_role(client, session, make_token):
     response = _get_me(client, make_token(user.id))
 
     assert response.status_code == 200
-    assert response.json() == {"id": str(user.id), "role": "director"}
+    assert response.json() == {
+        "id": str(user.id),
+        "role": "director",
+        "degree_ids": [],
+    }
 
 
-@pytest.mark.parametrize("role,field", [("teacher", "teacher_id"), ("student", "student_id")])
+@pytest.mark.parametrize(
+    "role,field",
+    [("teacher", "teacher_id"), ("student", "student_id")],
+)
 def test_me_returns_the_linked_record(client, session, make_token, role, field):
     user = _add_user(session, role)
 
@@ -85,6 +92,7 @@ def test_me_returns_the_linked_record(client, session, make_token, role, field):
         "id": str(user.id),
         "role": role,
         field: getattr(user, field),
+        "degree_ids": [],
     }
 
 def test_auth_client_fixture_logs_in_with_the_given_role(auth_client):

@@ -1,5 +1,3 @@
-from datetime import time
-
 import pytest
 
 from app.models import AppUser, Degree

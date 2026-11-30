@@ -79,7 +79,7 @@ describe("TeacherSchedule", () => {
     expect(calendarProps.headerToolbar).toEqual({ left: "", center: "", right: "timeGridWeek,listWeek" });
     expect(calendarProps.dayHeaderFormat).toEqual({ weekday: "long" });
     expect(calendarProps.listDayFormat).toEqual({ weekday: "long" });
-    expect(calendarProps.listDayAltFormat).toBe(false);
+    expect(calendarProps.listDayHeaderInnerClass({ level: 1 })).toBe("d-none");
   });
 
   it("splits the semesters into tabs", async () => {

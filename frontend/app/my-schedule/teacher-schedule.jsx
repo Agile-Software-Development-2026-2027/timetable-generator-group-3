@@ -11,6 +11,12 @@ import {
 } from "../calendar/sessions.mjs";
 import { PREFERENCE_LABELS, eventsFromSessions, sessionsBySemester } from "./schedule.mjs";
 
+// List view day headers: level 0 is the weekday name, level 1 the date. Hide the
+// date, and style every weekday the same, so "today" gets no highlight either.
+export function listDayHeaderClass(arg) {
+  return arg.level > 0 ? "d-none" : "schedule-list-day";
+}
+
 // KAN-58: read-only week of the teacher's published sessions (KAN-71). For a
 // teacher, GET /timetable/sessions only returns the published timetable.
 export default function TeacherSchedule({ teacherId, preferencesRevision = 0 }) {
@@ -76,7 +82,8 @@ export default function TeacherSchedule({ teacherId, preferencesRevision = 0 }) 
     <FullCalendar plugins={[timeGridPlugin, listPlugin, breezyThemePlugin]}
       initialView="timeGridWeek" firstDay={firstDay} hiddenDays={hiddenDays}
       headerToolbar={{ left: "", center: "", right: "timeGridWeek,listWeek" }}
-      dayHeaderFormat={{ weekday: "long" }} listDayFormat={{ weekday: "long" }} listDayAltFormat={false}
+      dayHeaderFormat={{ weekday: "long" }} listDayFormat={{ weekday: "long" }}
+      listDayHeaderInnerClass={listDayHeaderClass}
       events={eventsFromSessions(current?.sessions ?? sessions, entries)} allDaySlot={false}
       slotMinTime={visibleRange.min} slotMaxTime={visibleRange.max} slotDuration="00:30:00"
       editable={false} selectable={false} eventStartEditable={false} eventDurationEditable={false}

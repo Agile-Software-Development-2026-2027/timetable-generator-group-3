@@ -2,13 +2,52 @@
 from __future__ import annotations
 
 from collections import Counter
+from datetime import time
 
 from app.engine.engine import Solution
 from app.engine.facts import Problem
+from app.models import Course, Room
+from app.slot_config import WEEKDAY_NAMES
 
 
 class InvalidScheduleError(ValueError):
     """Clingo returned an assignment that violates scheduling rules."""
+
+
+def room_conflicts(course, room) -> list[str]:
+    """Return all hard room eligibility conflicts."""
+    conflicts = []
+
+    if room.capacity < course.enrolled_students:
+        conflicts.append(
+            f"Room capacity too small for course {course.id}."
+        )
+
+    if course.requires_lab and not room.is_lab:
+        conflicts.append(
+            f"Course {course.id} requires a laboratory."
+        )
+
+    if course.requires_projector and not room.has_projector:
+        conflicts.append(
+            f"Course {course.id} requires a projector."
+        )
+
+    return conflicts
+
+
+def violates_room_transition(
+    first_slot: int,
+    first_room: int,
+    second_slot: int,
+    second_room: int,
+    buffer_slots: int,
+) -> bool:
+    """Check the existing KAN-53 room-transition rule."""
+    return (
+        first_room != second_room
+        and abs(second_slot - first_slot) <= buffer_slots
+    )
 
 
 def _check_session_fits(
@@ -167,12 +206,9 @@ def validate_solution(problem: Problem, solution: Solution) -> None:
             raise InvalidScheduleError(f"Course {a.course_id} was not selected for scheduling.")
         if room is None:
             raise InvalidScheduleError(f"Room {a.room_id} does not exist.")
-        if room.capacity < course.enrolled_students:
-            raise InvalidScheduleError(f"Room capacity too small for course {course.id}.")
-        if course.requires_lab and not room.is_lab:
-            raise InvalidScheduleError(f"Course {course.id} requires a laboratory.")
-        if course.requires_projector and not room.has_projector:
-            raise InvalidScheduleError(f"Course {course.id} requires a projector.")
+        conflicts = room_conflicts(course, room)
+        if conflicts:
+            raise InvalidScheduleError(conflicts[0])
 
         # KAN-52: a session covers duration consecutive blocks from its start slot.
         covered = problem.covered_slots(course.id, a.day, a.slot, a.blocks)
@@ -211,9 +247,12 @@ def validate_solution(problem: Problem, solution: Solution) -> None:
         ordered = sorted(group_assignments)
         for index, (first_slot, first_room) in enumerate(ordered):
             for second_slot, second_room in ordered[index + 1:]:
-                if (
-                    first_room != second_room
-                    and second_slot - first_slot <= buffer_slots
+                if violates_room_transition(
+                    first_slot,
+                    first_room,
+                    second_slot,
+                    second_room,
+                    buffer_slots,
                 ):
                     raise InvalidScheduleError(
                         f"Student group {semester_id} violates the room-transition "
@@ -232,3 +271,198 @@ def validate_solution(problem: Problem, solution: Solution) -> None:
                 f"Course {course.id}: sessions of {sorted(lengths[course.id])} blocks, "
                 f"expected {sorted(problem.session_lengths(course))}."
             )
+
+
+
+def validate_manual_session(
+    problem: Problem,
+    course: Course,
+    room: Room | None,
+    weekday: int,
+    start_time: time,
+    end_time: time,
+) -> list[str]:
+    """Collect hard-constraint conflicts for a proposed draft session."""
+    conflicts: list[str] = []
+
+    # Reuse the same room eligibility checks as automatic generation.
+    if room is None:
+        conflicts.append("A room must be assigned to the session.")
+    else:
+        conflicts.extend(room_conflicts(course, room))
+
+    # A proposed session must occupy complete, consecutive grid blocks.
+    if (
+        start_time.tzinfo is not None
+        or end_time.tzinfo is not None
+        or start_time >= end_time
+        or weekday not in range(7)
+    ):
+        conflicts.append("The session has an invalid day or time range.")
+        return conflicts
+
+    covered = sorted(
+        (day, index)
+        for (day, index), (start, end) in problem.slots.items()
+        if day == weekday
+        and start_time < end
+        and end_time > start
+    )
+
+    if (
+        not covered
+        or problem.slots[covered[0]][0] != start_time
+        or problem.slots[covered[-1]][1] != end_time
+    ):
+        conflicts.append(
+            "The session must fit within the configured working "
+            "days, hours and slot boundaries."
+        )
+        return conflicts
+
+    try:
+        _check_session_fits(problem, course.id, covered)
+    except InvalidScheduleError:
+        conflicts.append(
+            "The session crosses a break or unavailable calendar slot."
+        )
+        return conflicts
+
+    covered_set = set(covered)
+    teacher_ids = {teacher.id for teacher in course.teachers}
+
+    teacher_slots = {
+        (teacher_id, day, index)
+        for teacher_id in teacher_ids
+        for day, index in covered
+    }
+
+    # KAN-57: reuse unavailable teacher slots.
+    for teacher in course.teachers:
+        if any(
+            (teacher.id, day, index) in problem.unavailable_teachers
+            for day, index in covered
+        ):
+            conflicts.append(
+                f"Teacher {teacher.name} is unavailable during this session."
+            )
+
+    # Reuse the occupied slots and retain the original records so the
+    # conflict messages identify the actual conflicting sessions.
+    room_busy = room is not None and any(
+        (room.id, day, index) in problem.busy_rooms
+        for day, index in covered
+    )
+
+    group_busy = any(
+        (course.semester_id, day, index) in problem.busy_groups
+        for day, index in covered
+    )
+
+    teacher_busy = bool(
+        teacher_slots & problem.external_teaching
+    )
+
+    for existing in problem.existing_sessions:
+        if existing.weekday != weekday:
+            continue
+
+        overlaps = (
+            start_time < existing.end_time
+            and end_time > existing.start_time
+        )
+
+        same_group = (
+            course.semester_id == existing.course.semester_id
+        )
+
+        day_name = WEEKDAY_NAMES[weekday]
+        description = (
+            f"{existing.course.name} on {day_name} "
+            f"{existing.start_time:%H:%M}-{existing.end_time:%H:%M}"
+        )
+
+        if overlaps:
+            if (
+                room_busy
+                and room is not None
+                and existing.room_id == room.id
+            ):
+                conflicts.append(
+                    f"Room {room.code} is already used by {description}."
+                )
+
+            if teacher_busy:
+                for teacher in existing.course.teachers:
+                    if teacher.id in teacher_ids:
+                        conflicts.append(
+                            f"Teacher {teacher.name} is already teaching "
+                            f"{description}."
+                        )
+
+            if group_busy and same_group:
+                conflicts.append(
+                    f"The student group already has {description}."
+                )
+
+        elif (
+            same_group
+            and room is not None
+            and existing.room_id is not None
+            and existing.room_id != room.id
+        ):
+            existing_slots = {
+                (day, index)
+                for (day, index), (start, end) in problem.slots.items()
+                if day == weekday
+                and existing.start_time < end
+                and existing.end_time > start
+            }
+
+            # Reuse the KAN-53 slot-based room-transition rule.
+            buffer_conflict = any(
+                violates_room_transition(
+                    new_index,
+                    room.id,
+                    old_index,
+                    existing.room_id,
+                    problem.buffer_slots,
+                )
+                for _, new_index in covered_set
+                for _, old_index in existing_slots
+            )
+
+            # Also protect against legacy sessions outside the grid.
+            if existing.end_time <= start_time:
+                gap = (
+                    start_time.hour * 3600
+                    + start_time.minute * 60
+                    + start_time.second
+                    - existing.end_time.hour * 3600
+                    - existing.end_time.minute * 60
+                    - existing.end_time.second
+                )
+            else:
+                gap = (
+                    existing.start_time.hour * 3600
+                    + existing.start_time.minute * 60
+                    + existing.start_time.second
+                    - end_time.hour * 3600
+                    - end_time.minute * 60
+                    - end_time.second
+                )
+
+            if buffer_conflict or gap < 15 * 60:
+                conflicts.append(
+                    "A minimum 15-minute room-transition buffer "
+                    f"is required between this session and {description}."
+                )
+
+    # KAN-72: preserve the existing teacher workload rules.
+    try:
+        _check_teacher_workloads(problem, teacher_slots)
+    except InvalidScheduleError as error:
+        conflicts.append(str(error))
+
+    # Keep conflict messages unique while preserving their order.
+    return list(dict.fromkeys(conflicts))

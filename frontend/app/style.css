@@ -809,3 +809,7 @@ body { background: var(--unical-pale-grey); color: var(--unical-dark-grey); }
 .availability-message { margin: .8rem 0 0; font-size: .85rem; }
 .availability-message-error { color: #963440; }
 .availability-message-success { color: #205e4b; }
+.schedule-semester-tabs { display: flex; flex-wrap: wrap; gap: .4rem; margin-bottom: .8rem; }
+/* The teacher's week repeats all semester: do not highlight "today". */
+.teacher-schedule .fc-day-today { background: none !important; }
+.teacher-schedule .schedule-list-day { background: none !important; color: #383838 !important; box-shadow: none !important; font-weight: 400 !important; }

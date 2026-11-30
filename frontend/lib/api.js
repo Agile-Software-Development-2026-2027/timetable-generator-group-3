@@ -10,7 +10,13 @@ export async function accessToken() {
 
 function errorMessage(body, status) {
   const detail = body?.detail;
-  if (Array.isArray(detail)) return detail.map((issue) => issue.msg).join(" ");
+  if (Array.isArray(detail)) {
+    const messages = detail
+      .map((issue) => typeof issue === "string" ? issue : issue?.msg)
+      .filter((message) => typeof message === "string" && message.trim());
+
+    if (messages.length) return messages.join(" ");
+  }
   if (typeof detail === "string" && detail) return detail;
   return `Request failed (${status}).`;
 }

@@ -43,12 +43,12 @@ def schedule(director_client, course_id, room_id):
         json={
             "course_id": course_id,
             "room_id": room_id,
-            "weekday": 0,
+            "weekday": weekday,
             "start_time": "09:00",
             "end_time": "11:00",
         },
     )
-    assert response.status_code == 201, response.text
+    assert response.status_code == 200, response.text
     return response.json()
 
 

@@ -2,6 +2,7 @@ import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import MySchedulePage from "../page.jsx";
 import { useAuth } from "../../components/auth-provider.jsx";
+import { redirectFor } from "../../../lib/auth-rules.js";
 
 vi.mock("../../components/auth-provider.jsx", () => ({
   useAuth: vi.fn(),
@@ -9,6 +10,10 @@ vi.mock("../../components/auth-provider.jsx", () => ({
 
 vi.mock("../../components/app-shell.jsx", () => ({
   AppNav: ({ current }) => <nav data-testid="navigation">{current}</nav>,
+}));
+
+vi.mock("../teacher-schedule.jsx", () => ({
+  default: ({ teacherId }) => <div data-testid="teacher-schedule">{teacherId}</div>,
 }));
 
 vi.mock("../availability-grid.jsx", () => ({
@@ -34,12 +39,17 @@ describe("MySchedulePage - KAN-72", () => {
 
   afterEach(cleanup);
 
-  it("preserves the teacher schedule placeholder and navigation", () => {
+  it("shows the schedule, then the availability grid, then the workload form", () => {
     render(<MySchedulePage />);
 
     expect(screen.getByRole("heading", { name: "My schedule" })).toBeTruthy();
-    expect(screen.getByText("Coming soon")).toBeTruthy();
+    expect(screen.queryByText("Coming soon")).toBeNull();
     expect(screen.getByTestId("navigation").textContent).toBe("/my-schedule");
+    const order = ["teacher-schedule", "availability-grid", "workload-form"]
+      .map((id) => screen.getByTestId(id));
+    expect(order.map((element) => element.textContent)).toEqual(["45", "45", "45"]);
+    expect(order[0].compareDocumentPosition(order[1]) & window.Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(order[1].compareDocumentPosition(order[2]) & window.Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
   it("passes the authenticated teacher ID to the workload form", () => {
@@ -105,4 +115,18 @@ describe("MySchedulePage - KAN-72", () => {
       expect(screen.queryByTestId("workload-form")).toBeNull();
     }
   );
+});
+
+describe("MySchedulePage access - KAN-58", () => {
+  it.each([
+    ["director", "/"],
+    ["student", "/my-timetable"],
+  ])("redirects a %s away from /my-schedule", (role, home) => {
+    expect(redirectFor("/my-schedule", { status: "signed-in", role })).toBe(home);
+  });
+
+  it("lets a teacher stay and sends signed-out visitors to the login page", () => {
+    expect(redirectFor("/my-schedule", { status: "signed-in", role: "teacher" })).toBeNull();
+    expect(redirectFor("/my-schedule", { status: "signed-out" })).toBe("/login");
+  });
 });

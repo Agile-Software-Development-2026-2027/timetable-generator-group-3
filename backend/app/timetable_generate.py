@@ -12,6 +12,8 @@ from sqlalchemy.orm import Session
 
 from app.auth import CurrentUser, require_director
 from app.database import get_session
+from app.engine.facts import build_problem, lock_timetable_rooms
+from app.engine.validation import validate_manual_session
 from app.auth import require_role
 from app.engine.engine import solve
 from app.engine.facts import build_problem

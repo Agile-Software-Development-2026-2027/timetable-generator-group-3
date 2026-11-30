@@ -2,17 +2,22 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { AppNav } from "../components/app-shell.jsx";
+import { useAuth } from "../components/auth-provider.jsx";
 import { PublicationPanel } from "./publication-panel.jsx";
 import { PreflightPanel } from "./preflight-panel.jsx";
 import SessionDetailsDialog from "./session-details-dialog.jsx";
+import { downloadTimetableCsv } from "./export-csv.mjs";
 import { apiRequest as request, fetchPreflightWarnings } from "../../lib/api.js";
 import FullCalendar from "@fullcalendar/react";
+import interactionPlugin from "@fullcalendar/react/interaction";
 import dayGridPlugin from "@fullcalendar/react/daygrid";
 import timeGridPlugin from "@fullcalendar/react/timegrid";
 import listPlugin from "@fullcalendar/react/list";
 import breezyThemePlugin from "@fullcalendar/react/themes/breezy";
 import {
   DEFAULT_SLOT_CONFIG,
+  saveSessionChange,
+  calendarEventChanges,
   fetchAllSessions,
   detectSessionConflicts,
   getCalendarVisibleRange,
@@ -54,6 +59,13 @@ function readableTextColor(hexColor) {
 }
 
 export default function TimetablePage() {
+  const auth = useAuth();
+  const canEditSessions =
+    auth.status === "signed-in" && auth.role === "director";
+
+  const [savingSession, setSavingSession] = useState(false);
+  const [manualEditError, setManualEditError] = useState([]);
+  const manualEditPendingRef = useRef(false);
   const [degrees, setDegrees] = useState([]);
   const [selectedDegreeId, setSelectedDegreeId] = useState("");
   const [semesters, setSemesters] = useState([]);
@@ -85,6 +97,9 @@ export default function TimetablePage() {
   const [acknowledgedPreflight, setAcknowledgedPreflight] = useState(null);
   const [publicationRevision, setPublicationRevision] = useState(0);
   const [selectedSession, setSelectedSession] = useState(null);
+  const [selectedRoomId, setSelectedRoomId] = useState("");
+  const [exporting, setExporting] = useState(false);
+  const [exportError, setExportError] = useState("");
   const calendarRef = useRef(null);
   const calendarScopeInitializedRef = useRef(false);
   const calendarDegreeStructureRef = useRef(null);
@@ -473,7 +488,137 @@ export default function TimetablePage() {
     return () => document.removeEventListener("keydown", handleKeyDown);
   }, [generationConfirmationOpen, generationResult, selectedSession]);
 
+  async function persistSessionChange(
+    session,
+    changes,
+    revert = () => {}
+  ) {
+    if (
+      !canEditSessions
+      || generating
+      || manualEditPendingRef.current
+    ) {
+      revert();
+      return false;
+    }
+
+    manualEditPendingRef.current = true;
+    setSavingSession(true);
+    setManualEditError([]);
+
+    try {
+      const result = await saveSessionChange(
+        request,
+        session,
+        changes,
+        { revert }
+      );
+
+      if (!result.ok) {
+        setManualEditError(result.conflicts);
+        return false;
+      }
+
+      setSessions((previous) =>
+        previous.map((item) =>
+          item.id === result.session.id
+            ? result.session
+            : item
+        )
+      );
+
+      setSelectedSession((previous) =>
+        previous?.id === result.session.id
+          ? result.session
+          : previous
+      );
+
+      setPublicationRevision((value) => value + 1);
+      setPreflightRevision((value) => value + 1);
+
+      return true;
+    } finally {
+      manualEditPendingRef.current = false;
+      setSavingSession(false);
+    }
+  }
+
+  async function handleSessionTimeChange(info) {
+    if (
+      !canEditSessions
+      || generating
+      || manualEditPendingRef.current
+    ) {
+      info.revert();
+      return;
+    }
+
+    const session = info.event.extendedProps.session;
+
+    if (!session) {
+      info.revert();
+      return;
+    }
+
+    let changes;
+
+    try {
+      changes = calendarEventChanges(info.event);
+    } catch (error) {
+      info.revert();
+      setManualEditError([error.message]);
+      return;
+    }
+
+    await persistSessionChange(
+      session,
+      changes,
+      info.revert
+    );
+  }
+
+  async function handleRoomChange(event) {
+    event.preventDefault();
+
+    if (
+      !canEditSessions
+      || !selectedSession
+      || generating
+      || manualEditPendingRef.current
+    ) {
+      return;
+    }
+
+    const roomId = Number(selectedRoomId);
+
+    if (
+      !Number.isSafeInteger(roomId)
+      || roomId <= 0
+      || !rooms.some((room) => room.id === roomId)
+    ) {
+      setManualEditError(["Please select a valid room."]);
+      return;
+    }
+
+    if (roomId === selectedSession.room_id) return;
+
+    const originalRoomId = selectedSession.room_id;
+
+    const saved = await persistSessionChange(
+      selectedSession,
+      { room_id: roomId }
+    );
+
+    if (!saved) {
+      setSelectedRoomId(
+        originalRoomId == null ? "" : String(originalRoomId)
+      );
+    }
+  }
+
   function showSessionDetails(eventInfo) {
+    if (manualEditPendingRef.current) return;
+
     const sessionId = String(eventInfo.event.id);
     if (!sessionEventElementsRef.current.has(sessionId)) {
       sessionEventElementsRef.current.set(sessionId, {
@@ -482,7 +627,13 @@ export default function TimetablePage() {
         defaultContrastColor: DEFAULT_CALENDAR_EVENT_CONTRAST,
       });
     }
-    setSelectedSession(eventInfo.event.extendedProps.session);
+    const session = eventInfo.event.extendedProps.session;
+
+    setSelectedSession(session);
+    setSelectedRoomId(
+      session?.room_id == null ? "" : String(session.room_id)
+    );
+    setManualEditError([]);
   }
 
   function mountCalendarEvent(eventInfo) {
@@ -536,6 +687,19 @@ export default function TimetablePage() {
     if (entry) {
       entry.element.style.setProperty("--fc-event-color", entry.defaultColor);
       entry.element.style.setProperty("--fc-event-contrast-color", entry.defaultContrastColor);
+    }
+  }
+
+  // KAN-63: download the degree (and semester) selected in the calendar filters.
+  async function exportCsv() {
+    setExporting(true);
+    setExportError("");
+    try {
+      await downloadTimetableCsv(calendarDegreeId, calendarSemesterId);
+    } catch (error) {
+      setExportError(error.message);
+    } finally {
+      setExporting(false);
     }
   }
 
@@ -758,7 +922,61 @@ export default function TimetablePage() {
   return <div className="campus-app calendar-page">
     <AppNav current="/calendar" />
     <main className="container timetable-main">
+      {manualEditError.length > 0 && (
+        <div
+          className="toast-container position-fixed bottom-0 end-0 p-3"
+          style={{
+            zIndex: 2000,
+            maxWidth: "100vw",
+          }}
+        >
+          <div
+            className="toast show border-danger shadow"
+            data-testid="session-conflict-toast"
+            style={{
+              maxWidth: "100%",
+              maxHeight: "70vh",
+              overflowY: "auto",
+            }}
+          >
+            <div className="toast-header">
+              <strong className="me-auto text-danger">
+                Session update rejected
+              </strong>
+
+              <button
+                type="button"
+                className="btn-close"
+                aria-label="Dismiss scheduling conflict"
+                onClick={() => setManualEditError([])}
+              />
+            </div>
+
+            <div
+              className="toast-body"
+              role="alert"
+              aria-atomic="true"
+            >
+              <ul className="mb-2 ps-3">
+                {manualEditError.map((message, index) => (
+                  <li key={index}>{message}</li>
+                ))}
+              </ul>
+
+              <p className="small text-secondary mb-0">
+                The proposed change could not be saved.
+              </p>
+            </div>
+          </div>
+        </div>
+      )}
+      {savingSession && (
+        <p role="status" className="text-secondary small">
+          Saving session changes...
+        </p>
+      )}
       {courseError && <div className="alert alert-warning timetable-alert" role="status">Could not load courses: {courseError}</div>}
+      {exportError && <div className="alert alert-warning timetable-alert" role="status">Could not export the timetable: {exportError}</div>}
       {scheduleError && <div className="alert alert-warning timetable-alert" role="status">
         Could not load timetable data: {scheduleError}
       </div>}
@@ -878,6 +1096,11 @@ export default function TimetablePage() {
               <strong>{visibleSessions.length}</strong>
               <span>{visibleSessions.length === 1 ? "scheduled class" : "scheduled classes"}</span>
             </div>
+            <button type="button" className="btn btn-sm btn-outline-secondary"
+              disabled={!calendarDegreeId || exporting} onClick={exportCsv}
+              title={calendarDegreeId ? "Download the selected degree's timetable" : "Select a degree to export"}>
+              {exporting ? "Exporting…" : "Export CSV"}
+            </button>
             {calendarView !== "listWeek" && <div className="calendar-legend" aria-label="Calendar key">
               <span><i className="calendar-legend-swatch calendar-legend-empty" aria-hidden="true" />Empty slot</span>
               <span><i className="calendar-legend-swatch calendar-legend-occupied" aria-hidden="true" />Scheduled class</span>
@@ -944,12 +1167,20 @@ export default function TimetablePage() {
               ? "Try a different course, teacher, or room."
               : "There are no scheduled classes for the selected degree, year, or semester."}</small></span>
         </div>}
-        <FullCalendar ref={calendarRef} plugins={[dayGridPlugin, timeGridPlugin, listPlugin, breezyThemePlugin]}
+        <FullCalendar ref={calendarRef} plugins={[
+            dayGridPlugin,
+            timeGridPlugin,
+            listPlugin,
+            breezyThemePlugin,
+            interactionPlugin,
+          ]}
           firstDay={firstDay} initialView="timeGridWeek"
           hiddenDays={hiddenDays}
           headerToolbar={{ left: "prev,next today", center: "title", right: "dayGridMonth,timeGridWeek,timeGridDay,listWeek" }}
           events={events} allDaySlot={false} slotMinTime={visibleRange.min}
-          slotMaxTime={visibleRange.max} slotDuration="00:30:00" slotHeaderInterval="01:00:00"
+          slotMaxTime={visibleRange.max} slotDuration={{
+            minutes: slotConfig.block_minutes,
+          }} slotHeaderInterval="01:00:00"
           slotMinHeight={34} slotEventOverlap={false}
           eventClass="timetable-session-event" slotLaneClass="calendar-empty-slot"
           height="auto" nowIndicator
@@ -998,6 +1229,31 @@ export default function TimetablePage() {
               </span>}
             </div>;
           }}
+          editable={
+            canEditSessions
+            && !savingSession
+            && !generating
+            && ["timeGridWeek", "timeGridDay"].includes(calendarView)
+          }
+          eventStartEditable={
+            canEditSessions
+            && !savingSession
+            && !generating
+            && ["timeGridWeek", "timeGridDay"].includes(calendarView)
+          }
+          eventDurationEditable={
+            canEditSessions
+            && !savingSession
+            && !generating
+            && Number.isInteger(slotConfig.block_minutes)
+            && slotConfig.block_minutes > 0
+            && ["timeGridWeek", "timeGridDay"].includes(calendarView)
+          }
+          snapDuration={{
+            minutes: slotConfig.block_minutes,
+          }}
+          eventDrop={handleSessionTimeChange}
+          eventResize={handleSessionTimeChange}
           eventClick={showSessionDetails}
           eventDidMount={mountCalendarEvent}
           eventWillUnmount={unmountCalendarEvent}
@@ -1103,6 +1359,73 @@ export default function TimetablePage() {
               </ul>
             </section>
           )}
+          {canEditSessions && (
+            <form
+              className="session-color-setting"
+              onSubmit={handleRoomChange}
+              aria-label="Change session room"
+            >
+              <label
+                htmlFor="session-room-selector"
+                className="form-label"
+              >
+                Change assigned room
+              </label>
+
+              <select
+                id="session-room-selector"
+                className="form-select"
+                value={selectedRoomId}
+                onChange={(event) =>
+                  setSelectedRoomId(event.target.value)
+                }
+                disabled={savingSession || generating}
+                aria-describedby="session-room-help"
+                required
+              >
+                <option value="" disabled>
+                  Select a room
+                </option>
+
+                {rooms.map((room) => (
+                  <option
+                    key={room.id}
+                    value={String(room.id)}
+                  >
+                    {room.code} - Capacity: {room.capacity}
+                    {room.is_lab ? " - Laboratory" : ""}
+                    {room.has_projector ? " - Projector" : ""}
+                  </option>
+                ))}
+              </select>
+
+              <p
+                id="session-room-help"
+                className="small text-secondary mt-2"
+              >
+                Room capacity, equipment and timetable conflicts
+                are checked before saving.
+              </p>
+
+              <button
+                type="submit"
+                className="btn btn-campus btn-sm"
+                disabled={
+                  savingSession
+                  || generating
+                  || !selectedRoomId
+                  || Number(selectedRoomId) === selectedSession.room_id
+                }
+              >
+                {savingSession
+                  ? "Saving room..."
+                  : "Save room change"}
+              </button>
+
+
+            </form>
+          )}
+
           <div className="session-color-setting">
             <label htmlFor="session-color">Color for this class</label>
             <div className="session-color-controls">

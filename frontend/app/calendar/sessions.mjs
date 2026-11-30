@@ -214,3 +214,93 @@ export function detectSessionConflicts(sessions, courses) {
 
   return conflicts;
 }
+
+
+
+// KAN-61: share manual session persistence across dragging,
+// resizing and keyboard-accessible room editing.
+export async function saveSessionChange(
+  request,
+  session,
+  changes,
+  { revert = () => {} } = {}
+) {
+  const proposed = { ...session, ...changes };
+
+  const payload = {
+    course_id: proposed.course_id,
+    room_id: proposed.room_id,
+    weekday: proposed.weekday,
+    start_time: proposed.start_time,
+    end_time: proposed.end_time,
+  };
+
+  try {
+    const updated = await request(
+      `/timetable/sessions/${session.id}`,
+      {
+        method: "PUT",
+        body: JSON.stringify(payload),
+      }
+    );
+
+    return {
+      ok: true,
+      session: updated,
+      conflicts: [],
+    };
+  } catch (error) {
+    // Restore the calendar event when persistence fails.
+    revert();
+
+    const details = error?.body?.detail;
+
+    const conflicts = error?.status === 409
+      && Array.isArray(details)
+      ? details.filter(
+        (message) => typeof message === "string" && message.trim()
+      )
+      : [];
+
+    return {
+      ok: false,
+      status: error?.status,
+      session,
+      conflicts: conflicts.length
+        ? conflicts
+        : [error?.message || "The session could not be updated."],
+    };
+  }
+}
+
+
+
+// FullCalendar uses Sunday=0; the backend uses Monday=0.
+export function calendarEventChanges(event) {
+  const { start, end } = event;
+
+  if (
+    !start || !end
+    || !Number.isFinite(start.getTime())
+    || !Number.isFinite(end.getTime())
+    || event.allDay
+    || end <= start
+    || start.toDateString() !== end.toDateString()
+  ) {
+    throw new Error(
+      "A session must start and finish on the same calendar day."
+    );
+  }
+
+  const formatTime = (date) => [
+    date.getHours(),
+    date.getMinutes(),
+    date.getSeconds(),
+  ].map((value) => String(value).padStart(2, "0")).join(":");
+
+  return {
+    weekday: (start.getDay() + 6) % 7,
+    start_time: formatTime(start),
+    end_time: formatTime(end),
+  };
+}

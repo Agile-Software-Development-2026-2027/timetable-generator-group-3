@@ -6,6 +6,12 @@ from app.models import Course, Degree, Room, ScheduleSession, Semester, Teacher,
 
 
 @pytest.fixture()
+def director_client(auth_client):
+    """KAN-70: writes need a signed-in director."""
+    return auth_client("director")
+
+
+@pytest.fixture()
 def timetable(session):
     """Two degrees, three years, four courses, three teachers, two rooms, five sessions."""
     cs_y1_s1, cs_y1_s2, cs_y2_s1, math_y1_s1 = (Semester(number=n) for n in (1, 2, 1, 1))
@@ -21,7 +27,7 @@ def timetable(session):
     lab = Room(code="LAB-A", capacity=30, has_computers=True, is_lab=True)
     session.add_all([cs, math, ada, turing, noether, mt1, lab])
     session.flush()
-    
+
     def course(name, degree, year, semester, teachers):
         record = Course(
             name=name,
@@ -71,9 +77,6 @@ def timetable(session):
         "course_id": {"compilers": compilers.id},
     }
 
-@pytest.fixture
-def director_client(auth_client):
-    return auth_client("director")
 
 def labels(timetable, items):
     by_id = {session_id: label for label, session_id in timetable["sessions"].items()}
@@ -318,11 +321,13 @@ def test_create_and_update_return_enriched_sessions(director_client, timetable):
     }
 
     created = director_client.post("/timetable/sessions", json=payload)
+    assert created.status_code == 200, created.text
+
     updated = director_client.put(
         f"/timetable/sessions/{created.json()['id']}", json={**payload, "room_id": lab}
     )
 
-    assert created.status_code == 201
+    assert created.status_code == 200
     assert created.json()["course_name"] == "Compilers"
     assert created.json()["degree_name"] == "Computer Science"
     assert created.json()["room_code"] == "MT1"

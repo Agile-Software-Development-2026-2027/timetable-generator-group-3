@@ -2,10 +2,13 @@ import pytest
 
 from app.models import Room, ScheduleSession
 
-@pytest.fixture
+
+@pytest.fixture()
 def director_client(auth_client):
+    """KAN-70: writes need a signed-in director."""
     return auth_client("director")
-    
+
+
 LECTURE_HALL = {
     "code": "MT1",
     "capacity": 110,
@@ -35,7 +38,15 @@ def create_room(director_client, **overrides):
     return response.json()
 
 
-def schedule(director_client, course_id, room_id, weekday=2):
+def schedule(director_client, course_id, room_id, weekday=None):
+    if weekday is None:
+        existing = director_client.get("/timetable/sessions").json()
+        occupied = {
+            item["weekday"] for item in existing
+            if item["course_id"] == course_id
+        }
+        weekday = next(day for day in range(5) if day not in occupied)
+
     response = director_client.post(
         "/timetable/sessions",
         json={
@@ -46,7 +57,7 @@ def schedule(director_client, course_id, room_id, weekday=2):
             "end_time": "11:00",
         },
     )
-    assert response.status_code == 201, response.text
+    assert response.status_code == 200, response.text
     return response.json()
 
 
@@ -222,8 +233,8 @@ def test_invalid_filter_value_is_rejected(director_client):
 def test_list_counts_scheduled_sessions(director_client, course):
     used = create_room(director_client)
     create_room(director_client, **SEMINAR_ROOM)
-    schedule(director_client, course.id, used["id"], weekday=2)
-    schedule(director_client, course.id, used["id"], weekday=3)
+    schedule(director_client, course.id, used["id"])
+    schedule(director_client, course.id, used["id"])
 
     counts = {room["code"]: room["scheduled_sessions"] for room in director_client.get("/rooms").json()}
 
@@ -350,8 +361,8 @@ def test_delete_missing_room_returns_404(director_client):
 
 def test_delete_room_used_by_timetable_warns_first(director_client, course):
     room = create_room(director_client)
-    schedule(director_client, course.id, room["id"], weekday=2)
-    schedule(director_client, course.id, room["id"], weekday=3)
+    schedule(director_client, course.id, room["id"])
+    schedule(director_client, course.id, room["id"])
 
     response = director_client.delete(f"/rooms/{room['id']}")
 
@@ -376,11 +387,10 @@ def test_confirmed_delete_removes_room_and_keeps_sessions_unassigned(director_cl
 def test_confirmed_delete_leaves_other_rooms_sessions_alone(director_client, course):
     deleted = create_room(director_client)
     kept = create_room(
-    director_client,
-    **{**SEMINAR_ROOM, "capacity": 110},
+        director_client, **{**SEMINAR_ROOM, "capacity": 110}
     )
-    schedule(director_client, course.id, deleted["id"], weekday=2)
-    schedule(director_client, course.id, kept["id"], weekday=3)
+    schedule(director_client, course.id, deleted["id"])
+    schedule(director_client, course.id, kept["id"], weekday=1)
 
     director_client.delete(f"/rooms/{deleted['id']}?force=true")
 

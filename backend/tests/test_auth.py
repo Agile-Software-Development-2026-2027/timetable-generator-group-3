@@ -8,8 +8,7 @@ from cryptography.hazmat.primitives.asymmetric import ec
 from app import auth
 from app.config import Settings, get_settings
 from app.main import app
-from app.models import AppUser, Degree
-
+from app.models import AppUser, Degree, Student, Teacher, Year
 
 def _use_settings(**overrides):
     settings = Settings(
@@ -21,6 +20,39 @@ def _use_settings(**overrides):
     ).model_copy(update=overrides)
     app.dependency_overrides[get_settings] = lambda: settings
 
+def linked_record(session, role):
+    if role == "director":
+        return {}
+
+    if role == "teacher":
+        teacher = Teacher(
+            name="Test Teacher",
+            identifier=f"test-{uuid.uuid4()}",
+        )
+        session.add(teacher)
+        session.flush()
+        return {"teacher_id": teacher.id}
+
+    if role == "student":
+        degree = Degree(name=f"Test Degree {uuid.uuid4()}")
+        session.add(degree)
+        session.flush()
+
+        year = Year(degree_id=degree.id, number=1)
+        session.add(year)
+        session.flush()
+
+        student = Student(
+            name="Test Student",
+            student_number=f"TEST-{uuid.uuid4()}",
+            degree_id=degree.id,
+            year_id=year.id,
+        )
+        session.add(student)
+        session.flush()
+        return {"student_id": student.id}
+
+    raise ValueError(f"Unsupported role: {role}")
 
 def _add_user(session, role="director"):
     user = AppUser(id=uuid.uuid4(), role=role, **linked_record(session, role))

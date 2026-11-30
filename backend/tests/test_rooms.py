@@ -37,7 +37,7 @@ def director_room_client(director_client, session, course):
     session.commit()
     return director_client
 
-def schedule(director_client, course_id, room_id):
+def schedule(director_client, course_id, room_id, weekday=0):
     response = director_client.post(
         "/timetable/sessions",
         json={
@@ -48,7 +48,7 @@ def schedule(director_client, course_id, room_id):
             "end_time": "11:00",
         },
     )
-    assert response.status_code == 200, response.text
+    assert response.status_code == 201, response.text
     return response.json()
 
 
@@ -224,8 +224,8 @@ def test_invalid_filter_value_is_rejected(director_client):
 def test_list_counts_scheduled_sessions(director_room_client, course):
     used = create_room(director_room_client)
     create_room(director_room_client, **SEMINAR_ROOM)
-    schedule(director_room_client, course.id, used["id"])
-    schedule(director_room_client, course.id, used["id"])
+    schedule(director_room_client, course.id, used["id"], weekday=0)
+    schedule(director_room_client, course.id, used["id"], weekday=1)
 
     counts = {room["code"]: room["scheduled_sessions"] for room in director_room_client.get("/rooms").json()}
 
@@ -352,8 +352,8 @@ def test_delete_missing_room_returns_404(director_client):
 
 def test_delete_room_used_by_timetable_warns_first(director_room_client, course):
     room = create_room(director_room_client)
-    schedule(director_room_client, course.id, room["id"])
-    schedule(director_room_client, course.id, room["id"])
+    schedule(director_room_client, course.id, room["id"], weekday=0)
+    schedule(director_room_client, course.id, room["id"], weekday=1)
 
     response = director_room_client.delete(f"/rooms/{room['id']}")
 
@@ -378,8 +378,8 @@ def test_confirmed_delete_removes_room_and_keeps_sessions_unassigned(director_ro
 def test_confirmed_delete_leaves_other_rooms_sessions_alone(director_room_client, course):
     deleted = create_room(director_room_client)
     kept = create_room(director_room_client, **SEMINAR_ROOM)
-    schedule(director_room_client, course.id, deleted["id"])
-    schedule(director_room_client, course.id, kept["id"])
+    schedule(director_room_client, course.id, deleted["id"], weekday=0)
+    schedule(director_room_client, course.id, kept["id"], weekday=1)
 
     director_room_client.delete(f"/rooms/{deleted['id']}?force=true")
 

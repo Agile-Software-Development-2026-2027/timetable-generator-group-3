@@ -1,5 +1,3 @@
-from datetime import time
-
 import pytest
 
 @pytest.fixture

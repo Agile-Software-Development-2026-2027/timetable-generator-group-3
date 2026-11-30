@@ -118,6 +118,7 @@ def require_degree_access(
         raise HTTPException(403, "You do not have access to this degree.")
     return user
 
+
 def require_director(
     user: Annotated[CurrentUser, Depends(get_current_user)],
 ) -> CurrentUser:
@@ -126,12 +127,64 @@ def require_director(
         raise HTTPException(403, "Only directors can modify draft timetables.")
     return user
 
+
 def require_role(*allowed_roles: Role):
     def role_checker(
         user: Annotated[CurrentUser, Depends(get_current_user)],
     ) -> CurrentUser:
         if user.role not in allowed_roles:
-            raise HTTPException(403, "You do not have permission to perform this action.")
+            raise HTTPException(
+                403, "You do not have permission to perform this action."
+            )
         return user
 
     return role_checker
+
+
+class AccountView(BaseModel):
+    id: uuid.UUID
+    role: Role
+    teacher_id: int | None = None
+    student_id: int | None = None
+
+
+def _account(user: CurrentUser, session: Session) -> AppUser:
+    return session.get(AppUser, user.id)
+
+
+@router.get("/me", response_model=AccountView, response_model_exclude_none=True)
+def read_current_user(
+    user: Annotated[CurrentUser, Depends(get_current_user)],
+    session: Annotated[Session, Depends(get_session)],
+) -> AccountView:
+    account = _account(user, session)
+    return AccountView(
+        id=user.id,
+        role=user.role,
+        teacher_id=account.teacher_id,
+        student_id=account.student_id,
+    )
+
+
+def get_current_teacher(
+    user: Annotated[CurrentUser, Depends(get_current_user)],
+    session: Annotated[Session, Depends(get_session)],
+) -> Teacher:
+    if user.role != "teacher":
+        raise HTTPException(403, "Only teachers can use this.")
+    teacher = _account(user, session).teacher
+    if teacher is None:
+        raise HTTPException(403, "Your account is not linked to a teacher record.")
+    return teacher
+
+
+def get_current_student(
+    user: Annotated[CurrentUser, Depends(get_current_user)],
+    session: Annotated[Session, Depends(get_session)],
+) -> Student:
+    if user.role != "student":
+        raise HTTPException(403, "Only students can use this.")
+    student = _account(user, session).student
+    if student is None:
+        raise HTTPException(403, "Your account is not linked to a student profile.")
+    return student

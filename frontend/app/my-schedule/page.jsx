@@ -6,11 +6,14 @@ import { AppNav } from "../components/app-shell.jsx";
 import { useAuth } from "../components/auth-provider.jsx";
 import WorkloadPreferencesForm from "../components/workload-preferences-form.jsx";
 import AvailabilityGrid, { useLeaveWarning } from "./availability-grid.jsx";
+import TeacherSchedule from "./teacher-schedule.jsx";
 
 export default function MySchedulePage() {
   const auth = useAuth();
   const teacherId = auth.me?.teacher_id;
   const [availabilityDirty, setAvailabilityDirty] = useState(false);
+  const [preferencesRevision, setPreferencesRevision] = useState(0);
+  const linkedTeacher = Number.isSafeInteger(teacherId) && teacherId > 0;
   useLeaveWarning(availabilityDirty);
 
   return (
@@ -30,22 +33,14 @@ export default function MySchedulePage() {
           </p>
         </header>
 
-        {/* KAN-58: Replace this placeholder with the teacher schedule. */}
-        <div className="empty-calendar mb-3">
-          <span className="empty-calendar-icon" aria-hidden="true">
-            {"\u25A6"}
-          </span>
-          <span>
-            <strong>Coming soon</strong>
-            <small>Your weekly teaching schedule will appear here.</small>
-          </span>
-        </div>
-
-        {/* KAN-58: availability grid, then the KAN-72 workload preferences editor. */}
+        {/* KAN-58: the published week, the availability grid, then the KAN-72 workload editor.
+            The teacher comes from GET /auth/me (KAN-69), never from the URL. */}
         {auth.status === "signed-in" && auth.role === "teacher" && (
-          Number.isSafeInteger(teacherId) && teacherId > 0
+          linkedTeacher
             ? <>
-                <AvailabilityGrid teacherId={teacherId} onDirtyChange={setAvailabilityDirty} />
+                <TeacherSchedule teacherId={teacherId} preferencesRevision={preferencesRevision} />
+                <AvailabilityGrid teacherId={teacherId} onDirtyChange={setAvailabilityDirty}
+                  onSaved={() => setPreferencesRevision((revision) => revision + 1)} />
                 <WorkloadPreferencesForm teacherId={teacherId} />
               </>
             : <p className="text-danger small" role="alert">

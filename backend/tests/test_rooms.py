@@ -46,7 +46,7 @@ def schedule(director_client, course_id, room_id, weekday=2):
             "end_time": "11:00",
         },
     )
-    assert response.status_code == 200, response.text
+    assert response.status_code == 201, response.text
     return response.json()
 
 

@@ -8,7 +8,7 @@ from sqlalchemy.orm import Session, selectinload
 
 from app.auth import CurrentUser, get_current_user, require_degree_access, require_role
 from app.database import get_session
-from app.models import AppUser, Course, Degree, Semester, Year
+from app.models import AppUser, Course, Degree, Semester, Student, Year
 
 router = APIRouter(prefix="/degrees", tags=["degrees"])
 Database = Annotated[Session, Depends(get_session)]

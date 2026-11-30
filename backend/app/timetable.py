@@ -5,12 +5,22 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Response
 from pydantic import BaseModel, Field, model_validator
 from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session, contains_eager, joinedload
-from app.auth import CurrentUser, get_current_user, require_degree_access, require_role
 
-from app.auth import CurrentUser, get_current_user, require_director
+from app.auth import (
+    CurrentUser,
+    get_current_user,
+    require_degree_access,
+    require_role,
+)
 from app.database import get_session
-from app.models import Course, Degree, PublishedSession, Room, ScheduleSession, course_teacher
-
+from app.models import (
+    Course,
+    Degree,
+    PublishedSession,
+    Room,
+    ScheduleSession,
+    course_teacher,
+)
 
 router = APIRouter(tags=["timetable"])
 Database = Annotated[Session, Depends(get_session)]
@@ -97,7 +107,6 @@ def list_sessions(
     session: Database,
     user: Annotated[CurrentUser, Depends(get_current_user)],
     response: Response,
-    user: Annotated[CurrentUser, Depends(get_current_user)],
     degree_id: int | None = None,
     year_id: int | None = None,
     semester_id: int | None = None,

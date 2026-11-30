@@ -5,7 +5,8 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Response
 from pydantic import BaseModel, Field, model_validator
 from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session, contains_eager, joinedload
-
+from app.engine.facts import build_problem, lock_timetable_rooms
+from app.engine.validation import validate_manual_session
 from app.auth import (
     CurrentUser,
     get_current_user,

@@ -10,8 +10,7 @@ from sqlalchemy import (
     DateTime,
     ForeignKey,
     Index,
-    Integer, 
-    JSON,
+    Integer,
     String,
     Table,
     Time,
@@ -455,31 +454,6 @@ class TimetablePublication(Base):
     degree: Mapped["Degree"] = relationship()
     publisher: Mapped["AppUser"] = relationship()
 
-class TimetableVersion(Base):
-    """Historical snapshot of a published timetable."""
-
-    __tablename__ = "timetable_version"
-
-    id: Mapped[int] = mapped_column(Integer, primary_key=True)
-    degree_id: Mapped[int] = mapped_column(
-        ForeignKey("degree.id", ondelete="CASCADE"),
-        nullable=False,
-        index=True,
-    )
-    label: Mapped[str | None] = mapped_column(String(255), nullable=True)
-    published_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True),
-        nullable=False,
-        server_default=func.now(),
-    )
-    published_by: Mapped[uuid.UUID] = mapped_column(
-        ForeignKey("app_user.id", ondelete="RESTRICT"),
-        nullable=False,
-    )
-    sessions: Mapped[list] = mapped_column(JSON, nullable=False)
-
-    degree: Mapped["Degree"] = relationship()
-    publisher: Mapped["AppUser"] = relationship()
 
 class Student(Base):
     __tablename__ = "student"

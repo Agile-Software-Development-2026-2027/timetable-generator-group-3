@@ -6,20 +6,12 @@ from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, selectinload
 
-from app.auth import CurrentUser, require_role
+from app.auth import get_current_user, require_director
 from app.database import get_session
 from app.models import Course, Degree, Semester, Student, Year
 
 router = APIRouter(prefix="/degrees", tags=["degrees"])
 Database = Annotated[Session, Depends(get_session)]
-AllRoles = Annotated[
-    CurrentUser,
-    Depends(require_role("director", "teacher", "student")),
-]
-DirectorOnly = Annotated[
-    CurrentUser,
-    Depends(require_role("director")),
-]
 
 def ensure_unique_degree_name(
     name: str, session: Session, degree_id: int | None = None
@@ -72,7 +64,7 @@ class DegreeView(BaseModel):
 @router.get(
     "",
     response_model=list[DegreeSummary],
-    dependencies=[Depends(require_role("director", "teacher", "student"))],
+    dependencies=[Depends(get_current_user)],
 )
 def list_degrees(session: Database) -> list[DegreeSummary]:
     rows = session.execute(
@@ -96,7 +88,7 @@ def list_degrees(session: Database) -> list[DegreeSummary]:
     "",
     response_model=DegreeView,
     status_code=201,
-    dependencies=[Depends(require_role("director"))],
+    dependencies=[Depends(require_director)],
 )
 def create_degree(data: DegreeInput, session: Database) -> DegreeView:
     ensure_unique_degree_name(data.name, session)
@@ -119,7 +111,7 @@ def create_degree(data: DegreeInput, session: Database) -> DegreeView:
 @router.get(
     "/{degree_id}",
     response_model=DegreeView,
-    dependencies=[Depends(require_role("director", "teacher", "student"))],
+    dependencies=[Depends(get_current_user)],
 )
 def get_degree(degree_id: int, session: Database) -> DegreeView:
     degree = session.scalar(
@@ -178,7 +170,7 @@ def get_degree(degree_id: int, session: Database) -> DegreeView:
 @router.put(
     "/{degree_id}",
     response_model=DegreeView,
-    dependencies=[Depends(require_role("director"))],
+    dependencies=[Depends(require_director)],
 )
 def update_degree(degree_id: int, data: DegreeInput, session: Database) -> DegreeView:
     degree = session.get(Degree, degree_id)
@@ -257,7 +249,7 @@ def update_degree(degree_id: int, data: DegreeInput, session: Database) -> Degre
 @router.delete(
     "/{degree_id}",
     status_code=204,
-    dependencies=[Depends(require_role("director"))],
+    dependencies=[Depends(require_director)],
 )
 def delete_degree(degree_id: int, session: Database) -> None:
     degree = session.get(Degree, degree_id)

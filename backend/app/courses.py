@@ -6,7 +6,7 @@ from pydantic import BaseModel, Field, field_validator
 from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session, joinedload
 
-from app.auth import require_role 
+from app.auth import get_current_user, require_director
 
 from app.database import get_session
 from app.models import Course, Degree, Year, Semester, ScheduleSession
@@ -167,7 +167,7 @@ def ensure_unique_name(
 @router.get(
     "",
     response_model=list[CourseView],
-    dependencies=[Depends(require_role("director", "teacher", "student"))],
+    dependencies=[Depends(get_current_user)],
 )
 def list_courses(
     session: Database,
@@ -205,7 +205,7 @@ def list_courses(
     "",
     response_model=CourseView,
     status_code=201,
-    dependencies=[Depends(require_role("director"))],
+    dependencies=[Depends(require_director)],
 )
 def create_course(data: CourseInput, session: Database) -> CourseView:
 
@@ -225,7 +225,7 @@ def create_course(data: CourseInput, session: Database) -> CourseView:
 @router.get(
     "/{course_id}",
     response_model=CourseView,
-    dependencies=[Depends(require_role("director", "teacher", "student"))],
+    dependencies=[Depends(get_current_user)],
 )
 def get_course(course_id: int, session: Database) -> CourseView:
 
@@ -235,7 +235,7 @@ def get_course(course_id: int, session: Database) -> CourseView:
 @router.put(
     "/{course_id}",
     response_model=CourseView,
-    dependencies=[Depends(require_role("director"))],
+    dependencies=[Depends(require_director)],
 )
 def update_course(
     course_id: int,
@@ -266,7 +266,7 @@ def update_course(
 @router.delete(
     "/{course_id}",
     status_code=204,
-    dependencies=[Depends(require_role("director"))],
+    dependencies=[Depends(require_director)],
 )
 def delete_course(
     course_id: int,

@@ -6,7 +6,7 @@ from sqlalchemy import inspect
 from sqlalchemy.exc import IntegrityError
 
 from app.database import SessionLocal, engine
-from app.auth import require_role
+from app.auth import require_director
 from app.seed.seed_sample_data import REQUIRED_TABLES, load_dataset, room_differences, validate, validate_course_grid
 router = APIRouter(prefix="/seed", tags=["sample data"])
 MAX_JSON_BYTES = 256 * 1024
@@ -41,7 +41,7 @@ def summary(data):
 
 @router.post(
     "/validate",
-    dependencies=[Depends(require_role("director"))],
+    dependencies=[Depends(require_director)],
 )
 async def preview(request: Request):
     data = await parse_dataset(request)
@@ -58,7 +58,7 @@ async def preview(request: Request):
 
 @router.post(
     "/import",
-    dependencies=[Depends(require_role("director"))],
+    dependencies=[Depends(require_director)],
 )
 async def import_dataset(request: Request, reuse_existing_rooms: bool = False):
     data = await parse_dataset(request)
@@ -89,7 +89,7 @@ async def import_dataset(request: Request, reuse_existing_rooms: bool = False):
 # Read-only catalogue for the Data Loader.
 @router.get(
     "/records",
-    dependencies=[Depends(require_role("director"))],
+    dependencies=[Depends(require_director)],
 )
 def list_imported_records(degree_id: int | None = None):
     from sqlalchemy import select

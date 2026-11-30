@@ -224,20 +224,6 @@ CREATE TABLE timetable_publication (
         REFERENCES app_user(id) ON DELETE RESTRICT
 );
 
--- KAN-66: Historical snapshots of published timetables.
-CREATE TABLE timetable_version (
-    id SERIAL PRIMARY KEY,
-    degree_id INTEGER NOT NULL
-        REFERENCES degree(id) ON DELETE CASCADE,
-    label VARCHAR(255),
-    published_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT now(),
-    published_by UUID NOT NULL
-        REFERENCES app_user(id) ON DELETE RESTRICT,
-    sessions JSON NOT NULL
-);
-
-CREATE INDEX ix_timetable_version_degree_id
-    ON timetable_version(degree_id);
 
 -- KAN-59: Student profiles and extra course enrollments.
 -- Account linking is handled separately by KAN-69.

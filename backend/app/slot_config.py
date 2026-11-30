@@ -10,7 +10,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.database import get_session
-from app.auth import require_role
+from app.auth import get_current_user, require_director
 from app.models import Course, SlotConfig
 
 router = APIRouter(prefix="/slot-config", tags=["slot-config"])
@@ -178,7 +178,7 @@ def _build_grid(config: SlotConfig) -> dict[str, list[TimeSlot]]:
 @router.get(
     "",
     response_model=SlotConfigView,
-    dependencies=[Depends(require_role("director", "teacher", "student"))],
+    dependencies=[Depends(get_current_user)],
 )
 def get_slot_config(session: Database) -> SlotConfigView:
     return _to_view(_load_or_create(session))
@@ -187,7 +187,7 @@ def get_slot_config(session: Database) -> SlotConfigView:
 @router.put(
     "",
     response_model=SlotConfigView,
-    dependencies=[Depends(require_role("director"))],
+    dependencies=[Depends(require_director)],
 )
 def update_slot_config(data: SlotConfigInput, session: Database) -> SlotConfigView:
     incompatible = session.execute(
@@ -230,7 +230,7 @@ def update_slot_config(data: SlotConfigInput, session: Database) -> SlotConfigVi
 @router.get(
     "/grid",
     response_model=SlotGrid,
-    dependencies=[Depends(require_role("director", "teacher", "student"))],
+    dependencies=[Depends(get_current_user)],
 )
 def get_slot_grid(session: Database) -> SlotGrid:
     config = _load_or_create(session)

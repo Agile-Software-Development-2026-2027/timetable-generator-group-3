@@ -5,7 +5,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field, field_validator
 from sqlalchemy import func, select, update
 from sqlalchemy.orm import Session
-from app.auth import require_role
+from app.auth import get_current_user, require_director
 from app.database import get_session
 from app.models import Room, ScheduleSession
 
@@ -78,7 +78,7 @@ def ensure_unique_code(code: str, session: Session, room_id: int | None = None) 
 @router.get(
     "",
     response_model=list[RoomView],
-    dependencies=[Depends(require_role("director", "teacher", "student"))],
+    dependencies=[Depends(get_current_user)],
 )
 def list_rooms(
     session: Database,
@@ -107,7 +107,7 @@ def list_rooms(
     "",
     response_model=RoomView,
     status_code=201,
-    dependencies=[Depends(require_role("director"))],
+    dependencies=[Depends(require_director)],
 )
 def create_room(data: RoomInput, session: Database) -> RoomView:
     ensure_unique_code(data.code, session)
@@ -121,7 +121,7 @@ def create_room(data: RoomInput, session: Database) -> RoomView:
 @router.get(
     "/{room_id}",
     response_model=RoomView,
-    dependencies=[Depends(require_role("director", "teacher", "student"))],
+    dependencies=[Depends(get_current_user)],
 )
 def get_room(room_id: int, session: Database) -> RoomView:
     room = session.get(Room, room_id)
@@ -133,7 +133,7 @@ def get_room(room_id: int, session: Database) -> RoomView:
 @router.put(
     "/{room_id}",
     response_model=RoomView,
-    dependencies=[Depends(require_role("director"))],
+    dependencies=[Depends(require_director)],
 )
 def update_room(room_id: int, data: RoomInput, session: Database) -> RoomView:
     room = session.get(Room, room_id)
@@ -149,7 +149,7 @@ def update_room(room_id: int, data: RoomInput, session: Database) -> RoomView:
 @router.delete(
     "/{room_id}",
     status_code=204,
-    dependencies=[Depends(require_role("director"))],
+    dependencies=[Depends(require_director)],
 )
 def delete_room(room_id: int, session: Database, force: bool = False) -> None:
     room = session.get(Room, room_id)

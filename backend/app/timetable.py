@@ -8,6 +8,8 @@ from sqlalchemy.orm import Session, contains_eager, joinedload
 
 from app.auth import CurrentUser, get_current_user, require_director
 from app.database import get_session
+from app.engine.facts import build_problem, lock_timetable_rooms
+from app.engine.validation import validate_manual_session
 from app.models import Course, Degree, PublishedSession, Room, ScheduleSession, course_teacher
 
 
@@ -144,11 +146,44 @@ def save_session(
     data: SessionInput,
     session: Session,
 ) -> ScheduleSession:
-    if session.get(Course, data.course_id) is None:
+    course = session.get(Course, data.course_id)
+
+    if course is None:
         raise HTTPException(404, "Course not found.")
 
-    if data.room_id is not None and session.get(Room, data.room_id) is None:
+    room = (
+        session.get(Room, data.room_id)
+        if data.room_id is not None
+        else None
+    )
+
+    if data.room_id is not None and room is None:
         raise HTTPException(404, "Room not found.")
+
+    # KAN-61: validate the proposed session against existing draft
+    # sessions before changing any database record.
+    problem = build_problem(
+        session,
+        degree_id=course.degree_id,
+        semester_id=course.semester_id,
+        manual_edit=True,
+        exclude_session_id=record.id,
+    )
+
+    conflicts = validate_manual_session(
+        problem=problem,
+        course=course,
+        room=room,
+        weekday=data.weekday,
+        start_time=data.start_time,
+        end_time=data.end_time,
+    )
+
+    if conflicts:
+        raise HTTPException(
+            status_code=409,
+            detail=conflicts,
+        )
 
     record.course_id = data.course_id
     record.room_id = data.room_id
@@ -159,8 +194,9 @@ def save_session(
     return record
 
 
-@router.post("/timetable/sessions", response_model=SessionView, status_code=201)
+@router.post("/timetable/sessions", response_model=SessionView, status_code=200)
 def create_session(data: SessionInput, session: Database, _director: Director) -> SessionView:
+    lock_timetable_rooms(session)
     record = save_session(ScheduleSession(), data, session)
     session.add(record)
     session.commit()
@@ -174,6 +210,7 @@ def update_session(
     session: Database,
     _director: Director,
 ) -> SessionView:
+    lock_timetable_rooms(session)
     record = session.get(ScheduleSession, session_id)
 
     if record is None:

@@ -293,27 +293,41 @@ def test_browsers_can_read_the_total_count(client, timetable):
 
 def test_create_and_update_return_enriched_sessions(client, timetable):
     compilers = timetable["course_id"]["compilers"]
-    lab = timetable["room_id"]["lab"]
+    mt1 = timetable["room_id"]["mt1"]
+
+    room_response = client.post(
+        "/rooms",
+        json={
+            "code": "KAN61-FILTER-LAB",
+            "capacity": 110,
+            "is_lab": True,
+        },
+    )
+    assert room_response.status_code == 201
+    lab = room_response.json()["id"]
+
     payload = {
         "course_id": compilers,
-        "room_id": None,
+        "room_id": mt1,
         "weekday": 4,
         "start_time": "10:00",
         "end_time": "12:00",
     }
 
     created = client.post("/timetable/sessions", json=payload)
+    assert created.status_code == 200, created.text
+
     updated = client.put(
         f"/timetable/sessions/{created.json()['id']}", json={**payload, "room_id": lab}
     )
 
-    assert created.status_code == 201
+    assert created.status_code == 200
     assert created.json()["course_name"] == "Compilers"
     assert created.json()["degree_name"] == "Computer Science"
-    assert created.json()["room_code"] is None
+    assert created.json()["room_code"] == "MT1"
     assert created.json()["teacher_names"] == []
     assert updated.status_code == 200
-    assert updated.json()["room_code"] == "LAB-A"
+    assert updated.json()["room_code"] == "KAN61-FILTER-LAB"
     friday = client.get("/timetable/sessions?weekday=4").json()
     assert friday == [updated.json()]
 

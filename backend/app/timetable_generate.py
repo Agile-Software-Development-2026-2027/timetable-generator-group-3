@@ -5,17 +5,17 @@ from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
-from sqlalchemy import delete, select
+from sqlalchemy import delete
 from sqlalchemy.orm import Session
 
 from app.auth import CurrentUser, require_director
 from app.database import get_session
 from app.engine.engine import solve
-from app.engine.facts import build_problem
+from app.engine.facts import build_problem, lock_timetable_rooms
 from app.engine.preflight import PreflightWarning, check_preflight
 from app.engine.reasons import unscheduled_course_reason
 from app.engine.validation import validate_solution
-from app.models import Degree, Room, ScheduleSession, Semester
+from app.models import Degree, ScheduleSession, Semester
 
 router = APIRouter(tags=["timetable"])
 Database = Annotated[Session, Depends(get_session)]
@@ -76,9 +76,8 @@ def generate_timetable(payload: GenerateInput, session: Database, _director: Dir
         if sem is None or sem.year.degree_id != payload.degree_id:
             raise HTTPException(404, "Semester not found in selected degree.")
 
-    # Lock shared rooms for competing generation requests in PostgreSQL.
-    # This does not protect against uncoordinated manual CRUD writes.
-    session.scalars(select(Room).order_by(Room.id).with_for_update()).all()
+    # Coordinate automatic generation with manual draft edits.
+    lock_timetable_rooms(session)
     problem = build_problem(session, payload.degree_id, payload.semester_id)
     total = sum(problem.sessions_of(course) for course in problem.courses)
     if not problem.courses:

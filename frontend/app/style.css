@@ -786,3 +786,26 @@ body { background: var(--unical-pale-grey); color: var(--unical-dark-grey); }
         max-width: 100%;
     }
 }
+
+/* KAN-58: teacher availability grid on /my-schedule. */
+.availability-panel { padding: 1.2rem 1.3rem; margin-top: 1.5rem; }
+.availability-heading { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .75rem 1.5rem; margin-bottom: 1rem; }
+.availability-legend { display: flex; flex-wrap: wrap; gap: .4rem 1rem; margin: 0; padding: 0; list-style: none; color: #576268; font-size: .82rem; }
+.availability-legend li { display: inline-flex; align-items: center; gap: .4rem; }
+.availability-swatch { display: inline-block; width: 16px; height: 16px; border-radius: 4px; border: 1px solid #c6cdcf; }
+.availability-grid { width: 100%; min-width: 520px; table-layout: fixed; border-collapse: separate; border-spacing: 3px; user-select: none; }
+.availability-grid thead th:first-child { width: 64px; }
+.availability-grid th { color: #576268; font-size: .74rem; font-weight: 700; text-align: center; white-space: nowrap; }
+.availability-grid tbody th { padding-right: .4rem; text-align: right; font-variant-numeric: tabular-nums; }
+.availability-grid .availability-gap th { padding: .1rem 0; border-top: 1px dashed #c6cdcf; border-bottom: 1px dashed #c6cdcf; background: #f6f9f9; color: #758b8e; font-size: .7rem; font-weight: 600; letter-spacing: .04em; text-align: center; }
+.availability-gap th span { margin-left: .35rem; font-weight: 400; font-variant-numeric: tabular-nums; }
+.availability-cell { display: block; width: 100%; height: 22px; border: 1px solid #dfe4e6; border-radius: 4px; cursor: pointer; touch-action: none; }
+.availability-cell:focus-visible { outline: 3px solid #b71918; outline-offset: 1px; }
+.availability-available { background: #fff; }
+.availability-unavailable { background: repeating-linear-gradient(45deg, #e9ecee, #e9ecee 4px, #d9dee1 4px, #d9dee1 8px); border-color: #b8c0c4; }
+.availability-preferred { background: #e5f1e9; border-color: #47765c; }
+.availability-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: .6rem; margin-top: 1rem; }
+.availability-dirty { margin-right: auto; color: #987a3e; font-size: .82rem; font-weight: 700; }
+.availability-message { margin: .8rem 0 0; font-size: .85rem; }
+.availability-message-error { color: #963440; }
+.availability-message-success { color: #205e4b; }

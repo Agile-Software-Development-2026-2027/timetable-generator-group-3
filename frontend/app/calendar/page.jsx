@@ -5,6 +5,7 @@ import { AppNav } from "../components/app-shell.jsx";
 import { PublicationPanel } from "./publication-panel.jsx";
 import { PreflightPanel } from "./preflight-panel.jsx";
 import SessionDetailsDialog from "./session-details-dialog.jsx";
+import { downloadTimetableCsv } from "./export-csv.mjs";
 import { apiRequest as request, fetchPreflightWarnings } from "../../lib/api.js";
 import FullCalendar from "@fullcalendar/react";
 import dayGridPlugin from "@fullcalendar/react/daygrid";
@@ -85,6 +86,8 @@ export default function TimetablePage() {
   const [acknowledgedPreflight, setAcknowledgedPreflight] = useState(null);
   const [publicationRevision, setPublicationRevision] = useState(0);
   const [selectedSession, setSelectedSession] = useState(null);
+  const [exporting, setExporting] = useState(false);
+  const [exportError, setExportError] = useState("");
   const calendarRef = useRef(null);
   const calendarScopeInitializedRef = useRef(false);
   const calendarDegreeStructureRef = useRef(null);
@@ -539,6 +542,19 @@ export default function TimetablePage() {
     }
   }
 
+  // KAN-63: download the degree (and semester) selected in the calendar filters.
+  async function exportCsv() {
+    setExporting(true);
+    setExportError("");
+    try {
+      await downloadTimetableCsv(calendarDegreeId, calendarSemesterId);
+    } catch (error) {
+      setExportError(error.message);
+    } finally {
+      setExporting(false);
+    }
+  }
+
   async function generateTimetable(degreeId) {
     setGenerationError("");
     setGenerationResult(null);
@@ -759,6 +775,7 @@ export default function TimetablePage() {
     <AppNav current="/calendar" />
     <main className="container timetable-main">
       {courseError && <div className="alert alert-warning timetable-alert" role="status">Could not load courses: {courseError}</div>}
+      {exportError && <div className="alert alert-warning timetable-alert" role="status">Could not export the timetable: {exportError}</div>}
       {scheduleError && <div className="alert alert-warning timetable-alert" role="status">
         Could not load timetable data: {scheduleError}
       </div>}
@@ -878,6 +895,11 @@ export default function TimetablePage() {
               <strong>{visibleSessions.length}</strong>
               <span>{visibleSessions.length === 1 ? "scheduled class" : "scheduled classes"}</span>
             </div>
+            <button type="button" className="btn btn-sm btn-outline-secondary"
+              disabled={!calendarDegreeId || exporting} onClick={exportCsv}
+              title={calendarDegreeId ? "Download the selected degree's timetable" : "Select a degree to export"}>
+              {exporting ? "Exporting…" : "Export CSV"}
+            </button>
             {calendarView !== "listWeek" && <div className="calendar-legend" aria-label="Calendar key">
               <span><i className="calendar-legend-swatch calendar-legend-empty" aria-hidden="true" />Empty slot</span>
               <span><i className="calendar-legend-swatch calendar-legend-occupied" aria-hidden="true" />Scheduled class</span>

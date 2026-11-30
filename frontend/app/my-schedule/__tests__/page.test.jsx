@@ -11,6 +11,11 @@ vi.mock("../../components/app-shell.jsx", () => ({
   AppNav: ({ current }) => <nav data-testid="navigation">{current}</nav>,
 }));
 
+vi.mock("../availability-grid.jsx", () => ({
+  default: ({ teacherId }) => <div data-testid="availability-grid">{teacherId}</div>,
+  useLeaveWarning: () => {},
+}));
+
 vi.mock("../../components/workload-preferences-form.jsx", () => ({
   default: ({ teacherId }) => (
     <div data-testid="workload-form">{teacherId}</div>

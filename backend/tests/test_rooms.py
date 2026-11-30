@@ -35,7 +35,7 @@ def create_room(director_client, **overrides):
     return response.json()
 
 
-def schedule(director_client, course_id, room_id):
+def schedule(director_client, course_id, room_id, weekday=2):
     response = director_client.post(
         "/timetable/sessions",
         json={

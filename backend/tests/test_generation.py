@@ -1,16 +1,15 @@
 """KAN-15 endpoint integration checks (uses the project's SQLite test fixtures)."""
 import pytest
-
-@pytest.fixture
-def director_client(auth_client):
-    return auth_client("director")
-
 from datetime import time
 from types import SimpleNamespace
 
 from app.engine.facts import Problem
 from app.engine.reasons import unscheduled_course_reason
 from app.models import Course, Degree, Room, ScheduleSession, Semester, Year
+
+@pytest.fixture
+def director_client(auth_client):
+    return auth_client("director")
 
 def test_generation_creates_exact_hours_and_can_regenerate(director_client, session, course):
     session.add(Room(code="MT1", capacity=110, is_lab=False, has_projector=True))

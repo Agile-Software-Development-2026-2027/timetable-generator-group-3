@@ -146,7 +146,7 @@ class AccountView(BaseModel):
     role: Role
     teacher_id: int | None = None
     student_id: int | None = None
-
+    degree_ids: list[int] = Field(default_factory=list)
 
 def _account(user: CurrentUser, session: Session) -> AppUser:
     return session.get(AppUser, user.id)
@@ -163,6 +163,9 @@ def read_current_user(
         role=user.role,
         teacher_id=account.teacher_id,
         student_id=account.student_id,
+        degree_ids=[
+            degree.id for degree in account.degrees
+        ] if user.role == "director" else [],
     )
 
 

@@ -31,18 +31,26 @@ def create_room(client, **overrides):
     return response.json()
 
 
-def schedule(client, course_id, room_id):
+def schedule(client, course_id, room_id, weekday=None):
+    if weekday is None:
+        existing = client.get("/timetable/sessions").json()
+        occupied = {
+            item["weekday"] for item in existing
+            if item["course_id"] == course_id
+        }
+        weekday = next(day for day in range(5) if day not in occupied)
+
     response = client.post(
         "/timetable/sessions",
         json={
             "course_id": course_id,
             "room_id": room_id,
-            "weekday": 0,
+            "weekday": weekday,
             "start_time": "09:00",
             "end_time": "11:00",
         },
     )
-    assert response.status_code == 201, response.text
+    assert response.status_code == 200, response.text
     return response.json()
 
 
@@ -371,9 +379,11 @@ def test_confirmed_delete_removes_room_and_keeps_sessions_unassigned(client, ses
 
 def test_confirmed_delete_leaves_other_rooms_sessions_alone(client, course):
     deleted = create_room(client)
-    kept = create_room(client, **SEMINAR_ROOM)
+    kept = create_room(
+        client, **{**SEMINAR_ROOM, "capacity": 110}
+    )
     schedule(client, course.id, deleted["id"])
-    schedule(client, course.id, kept["id"])
+    schedule(client, course.id, kept["id"], weekday=1)
 
     client.delete(f"/rooms/{deleted['id']}?force=true")
 

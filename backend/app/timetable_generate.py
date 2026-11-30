@@ -16,7 +16,6 @@ from app.engine.facts import build_problem, lock_timetable_rooms
 from app.engine.validation import validate_manual_session
 from app.auth import require_role
 from app.engine.engine import solve
-from app.engine.facts import build_problem
 from app.engine.preflight import check_preflight
 from app.engine.reasons import unscheduled_course_reason
 from app.engine.validation import validate_solution

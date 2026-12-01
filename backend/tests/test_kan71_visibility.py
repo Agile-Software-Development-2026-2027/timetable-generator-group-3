@@ -1,6 +1,6 @@
 from datetime import time
 
-from app.models import ScheduleSession
+from app.models import ScheduleSession, Teacher
 
 
 def test_roles_see_correct_timetable_versions(session, course, auth_client):
@@ -8,7 +8,7 @@ def test_roles_see_correct_timetable_versions(session, course, auth_client):
     url = f"/timetable/sessions?degree_id={degree}"
 
     director = auth_client("director", degree_ids=[course.degree_id])
-    teacher = auth_client("teacher")
+    teacher = auth_client("teacher", teacher=teaching(session, course))
     student = auth_client("student")
 
     draft = ScheduleSession(
@@ -55,3 +55,11 @@ def test_roles_see_correct_timetable_versions(session, course, auth_client):
     response = student.get(url)
     assert response.status_code == 403
     assert response.json()["detail"] == "Students must use /students/me/timetable."
+
+
+def teaching(session, course):
+    """KAN-70: a teacher only sees their own courses, so this one teaches `course`."""
+    record = Teacher(name="Course Teacher", identifier=f"course-teacher-{course.id}")
+    course.teachers.append(record)
+    session.commit()
+    return record

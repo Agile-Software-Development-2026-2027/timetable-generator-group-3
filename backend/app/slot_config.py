@@ -10,7 +10,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.database import get_session
-from app.auth import get_current_user, require_director
+from app.auth import get_current_user, require_role
 from app.models import Course, SlotConfig
 
 router = APIRouter(prefix="/slot-config", tags=["slot-config"])
@@ -187,7 +187,7 @@ def get_slot_config(session: Database) -> SlotConfigView:
 @router.put(
     "",
     response_model=SlotConfigView,
-    dependencies=[Depends(require_director)],
+    dependencies=[Depends(require_role("director"))],
 )
 def update_slot_config(data: SlotConfigInput, session: Database) -> SlotConfigView:
     incompatible = session.execute(

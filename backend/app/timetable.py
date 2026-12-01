@@ -17,6 +17,7 @@ from app.database import get_session
 from app.engine.facts import build_problem, lock_timetable_rooms
 from app.engine.validation import validate_manual_session
 from app.models import (
+    AppUser,
     Course,
     Degree,
     PublishedSession,
@@ -135,6 +136,15 @@ def list_sessions(
         filters.append(Course.year_id == year_id)
     if semester_id is not None:
         filters.append(Course.semester_id == semester_id)
+    if user.role == "teacher":
+        # KAN-70: a teacher only ever sees the sessions of their own courses.
+        account = session.get(AppUser, user.id)
+        own_teacher_id = account.teacher_id if account is not None else None
+        if own_teacher_id is None:
+            raise HTTPException(403, "This account is not linked to a teacher.")
+        if teacher_id is not None and teacher_id != own_teacher_id:
+            raise HTTPException(403, "Teachers can only see their own sessions.")
+        teacher_id = own_teacher_id
     if teacher_id is not None:
         filters.append(Course.id.in_(
             select(course_teacher.c.course_id).where(

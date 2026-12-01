@@ -72,8 +72,7 @@ export default function DataLoaderPage() {
     <AppNav current="/data-loader" />
 
     <main className="container degrees-main py-4 loader-main">
-      <header className="degrees-heading mb-3"><p className="eyebrow mb-2">ACADEMIC PLANNING</p>
-        <h1 className="display-5 fw-semibold mb-1">Data Loader</h1>
+      <header className="degrees-heading mb-3">        <h1 className="display-5 fw-medium mb-1">Data Loader</h1>
         <p className="text-secondary mb-0">Import validated academic datasets and explore records saved in the database.</p>
       </header>
 

@@ -1462,7 +1462,7 @@ export default function TimetablePage() {
               </svg>
             </span>
             <div className="generation-confirm-heading-copy">
-              <p className="eyebrow mb-1">FINAL REVIEW</p>
+              <p className="eyebrow mb-1">Final review</p>
               <h2 id="generation-confirmation-title" className="h5 mb-0">Generate a new timetable?</h2>
               <p className="generation-confirm-intro">Take a moment to review what will change.</p>
             </div>
@@ -1652,7 +1652,7 @@ export default function TimetablePage() {
             <span className="generation-loading-orbit generation-loading-orbit-three" />
             <span className="generation-loading-core">T</span>
           </div>
-          <p className="eyebrow mb-2">TIMETABLE GENERATION</p>
+          <p className="eyebrow mb-2">Timetable generation</p>
           <h2 id="generation-loading-title">Building your timetable</h2>
           <p id="generation-loading-description">
             Finding suitable times and rooms for <strong>{degreeName}</strong>.

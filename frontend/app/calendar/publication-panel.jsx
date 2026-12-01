@@ -100,7 +100,7 @@ export function PublicationPanel({ degreeId, degreeName, revision = 0, onRestore
               aria-label="Close publication info" autoFocus onClick={() => setInfoOpen(false)}>
               ×
             </button>
-            <p className="eyebrow">TIMETABLE PUBLICATION</p>
+            <p className="eyebrow">Timetable publication</p>
             <h2 id="publication-info-title">Publication information</h2>
             <div className="publication-info-content">
               <span className="badge text-bg-secondary" role="status">

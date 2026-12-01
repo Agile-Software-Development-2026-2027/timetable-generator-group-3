@@ -13,10 +13,7 @@ export default function MySchedulePage() {
 
       <main className="container degrees-main py-4">
         <header className="degrees-heading mb-3">
-          <p className="eyebrow mb-2">
-            UNIVERSITY OF CALABRIA / TIMETABLE
-          </p>
-          <h1 className="display-5 fw-semibold mb-1">
+          <h1 className="display-5 fw-medium mb-1">
             My schedule
           </h1>
           <p className="text-secondary mb-0">

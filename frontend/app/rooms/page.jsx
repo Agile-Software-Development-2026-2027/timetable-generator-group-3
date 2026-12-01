@@ -161,9 +161,8 @@ export default function RoomsPage() {
     <AppNav current="/rooms" />
     <main className="container degrees-main py-4">
       <header className="degrees-heading mb-3">
-        <p className="eyebrow mb-2">ACADEMIC PLANNING</p>
         <div className="page-title-row">
-          <h1 className="display-5 fw-semibold mb-1">Rooms</h1>
+          <h1 className="display-5 fw-medium mb-1">Rooms</h1>
         </div>
         <p className="text-secondary mb-0">Manage the spaces available for scheduling classes.</p>
       </header>
@@ -278,7 +277,7 @@ export default function RoomsPage() {
         <section className="degree-form-modal">
           <div className="degree-form-modal-header">
             <div>
-              <p className="eyebrow mb-1">{editingId ? "UPDATE ROOM" : "NEW SPACE"}</p>
+              <p className="eyebrow mb-1">{editingId ? "Update room" : "New space"}</p>
               <h2 id="room-form-title" className="h4 mb-0">{editingId ? "Edit room" : "Create a room"}</h2>
             </div>
             <button type="button" className="degree-modal-close" aria-label="Close form" onClick={closeForm}>×</button>
@@ -320,7 +319,7 @@ export default function RoomsPage() {
       {deleteTarget && <div className="delete-modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="delete-room-title">
         <div className="delete-modal">
           <div className="delete-modal-header">
-              <p className="eyebrow mb-1">CONFIRM ACTION</p>
+              <p className="eyebrow mb-1">Confirm action</p>
               <h3 id="delete-room-title" className="h5 mb-0">Delete room?</h3>
           </div>
           <p className="delete-modal-text">This will permanently remove <strong>{deleteTarget.code}</strong> from the available rooms.</p>

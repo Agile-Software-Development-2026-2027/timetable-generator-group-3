@@ -52,7 +52,7 @@ export default function SessionDetailsDialog({
       >
         <div className="session-details-heading">
           <div>
-            <p className="eyebrow mb-1">TIMETABLE SESSION</p>
+            <p className="eyebrow mb-1">Timetable session</p>
             <h2 id={titleId}>{session.course_name || "Course"}</h2>
           </div>
           <button

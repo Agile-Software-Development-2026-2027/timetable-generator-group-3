@@ -26,12 +26,12 @@ body { background: linear-gradient(180deg, #f8f4f4 0%, #f5eeee 100%); color: #38
 .degree-card-body { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: 1.1rem 1.2rem; }
 .degree-card-main { flex: 1; background: transparent; border: 0; padding: 0; color: inherit; text-align: left; }
 .degree-card-main:focus-visible { outline: 3px solid #e03231; outline-offset: 2px; border-radius: 12px; }
-.degree-code { font-size: .67rem; letter-spacing: .12em; text-transform: uppercase; color: #929ca0; font-weight: 700; margin-bottom: .45rem; }
+.degree-code { font-size: 12px; letter-spacing: 0; color: #929ca0; font-weight: 500; margin-bottom: .45rem; }
 .degree-name { font-size: 1.15rem; font-weight: 700; color: #30383b; line-height: 1.3; margin-bottom: .5rem; }
 .degree-meta { display: flex; gap: 1rem; flex-wrap: wrap; margin-top: .2rem; }
 .degree-stat { display: inline-flex; align-items: center; gap: .45rem; min-width: 72px; padding: .35rem .55rem; border-radius: 10px; background: #f8f3f3; border: 1px solid #eee3e3; }
 .degree-stat strong { font-size: 1rem; color: #461d1d; }
-.degree-stat small { font-size: .68rem; text-transform: uppercase; letter-spacing: .08em; color: #917070; }
+.degree-stat small { font-size: 12px; letter-spacing: 0; color: #917070; }
 .degree-actions { display: flex; gap: .55rem; flex-wrap: wrap; }
 .semester-preview { margin-top: .65rem; }
 .semester-preview-pills { margin-top: .35rem; }
@@ -238,7 +238,7 @@ body { background: linear-gradient(180deg, #f8f4f4 0%, #f5eeee 100%); color: #38
 .generation-confirm-stats > div { display: flex; align-items: center; gap: .65rem; min-width: 0; padding: .65rem .75rem; border: 1px solid #eee4e4; border-radius: 11px; background: rgba(255,255,255,.82); }
 .generation-confirm-stats strong { color: var(--unical-bordeaux); font-size: 1.25rem; line-height: 1; font-variant-numeric: tabular-nums; }
 .generation-confirm-stats span { color: #61767b; font-size: .72rem; line-height: 1.25; }
-.generation-confirm-summary-label { color: #9ba5a9; font-size: .72rem; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
+.generation-confirm-summary-label { color: #9ba5a9; font-size: 12px; font-weight: 500; letter-spacing: 0; }
 .generation-confirm-warning { display: flex; align-items: flex-start; gap: .7rem; margin-bottom: .85rem; padding: .85rem .95rem; border: 1px solid #efdfb9; border-radius: 13px; background: linear-gradient(135deg, #fff8e9, #fffdf7); color: #74561a; font-size: .84rem; line-height: 1.5; }
 .generation-confirm-warning > div { display: grid; gap: .2rem; }
 .generation-confirm-warning strong { color: #715115; }
@@ -424,7 +424,7 @@ body { background: linear-gradient(180deg, #f8f4f4 0%, #f5eeee 100%); color: #38
 .degree-meta { display: flex; gap: 1rem; flex-wrap: wrap; margin-top: .2rem; }
 .degree-stat { display: inline-flex; align-items: center; gap: .45rem; min-width: 72px; padding: .35rem .55rem; border: 1px solid #eee3e3; border-radius: 10px; background: #f8f3f3; color: #461d1d; font-size: inherit; font-weight: inherit; letter-spacing: normal; }
 .degree-stat strong { font-size: 1rem; color: #461d1d; }
-.degree-stat small { font-size: .68rem; text-transform: uppercase; letter-spacing: .08em; color: #917070; }
+.degree-stat small { font-size: 12px; letter-spacing: 0; color: #917070; }
 .degree-actions { display: flex; flex: initial; gap: .55rem; flex-wrap: wrap; }
 .degree-actions .btn { display: inline-flex; align-items: center; justify-content: center; gap: .45rem; height: auto; border-radius: 10px; font-weight: 600; }
 .degree-actions .btn-edit { padding: .5rem .85rem; border: 1px solid #efe8e8; background: #f5f6f7; color: #5b1919; }
@@ -487,7 +487,7 @@ body { background: linear-gradient(180deg, #f8f4f4 0%, #f5eeee 100%); color: #38
 .room-col-features { width: 330px; }
 .room-col-scheduled { width: 200px; }
 .room-col-actions { width: 210px; }
-.room-table thead th { padding: .7rem 1.2rem; border-bottom: 1px solid #e8dcdc; background: #fafbfb; color: #69757a; font-size: .72rem; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; white-space: nowrap; }
+.room-table thead th { padding: .7rem 1.2rem; border-bottom: 1px solid #e8dcdc; background: #fafbfb; color: #69757a; font-size: 12px; font-weight: 500; letter-spacing: 0; white-space: nowrap; }
 .room-table tbody th, .room-table tbody td { padding: .6rem 1.2rem; border-color: #f2eded; }
 .room-table tbody tr:last-child > * { border-bottom: 0; }
 .room-table .room-code { color: #30383b; font-size: .92rem; font-weight: 700; overflow-wrap: anywhere; }
@@ -921,3 +921,10 @@ body { background: var(--unical-pale-grey); color: var(--unical-dark-grey); }
   .course-row-action { grid-column: 3; grid-row: 1; }
 }
 @media (prefers-reduced-motion: reduce) { .course-row-add:active:not(:disabled) { transform: none; } }
+
+/* Small labels above a dialog or section title: sentence case, no wide tracking,
+   no heavy weight (unslop). Page titles have no label above them. */
+.campus-app .eyebrow, .eyebrow, .login-brand-copy .eyebrow, .login-card .eyebrow,
+.generation-confirm-heading-copy .eyebrow, .page-heading .eyebrow {
+  font-size: 12px; font-weight: 500; letter-spacing: 0; text-transform: none;
+}

@@ -119,7 +119,7 @@ export default function SeedImporter({ onImported }) {
     }}>
       <section className="degree-form-modal seed-import-modal" role="dialog" aria-modal="true" aria-labelledby="seed-title">
         <div className="degree-form-modal-header">
-          <div><p className="eyebrow mb-1">ACADEMIC DATA</p><h2 id="seed-title" className="h4 mb-0">Manual Data Loader</h2></div>
+          <div><p className="eyebrow mb-1">Academic data</p><h2 id="seed-title" className="h4 mb-0">Manual Data Loader</h2></div>
           <button type="button" className="degree-modal-close" aria-label="Close importer" disabled={busy} onClick={close}>×</button>
         </div>
         <p className="text-secondary small">Import a degree, its courses, teachers, and rooms from a validated JSON file.</p>

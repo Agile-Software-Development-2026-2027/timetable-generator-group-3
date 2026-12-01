@@ -123,8 +123,7 @@ export default function TeachersPage() {
     <AppNav current="/teachers" />
     <main className="container degrees-main py-4">
       <header className="degrees-heading mb-3">
-        <p className="eyebrow mb-2">ACADEMIC PLANNING</p>
-        <h1 className="display-5 fw-semibold mb-1">Teachers</h1>
+        <h1 className="display-5 fw-medium mb-1">Teachers</h1>
         <p className="text-secondary mb-0">Register teachers and assign them to the courses they teach.</p>
       </header>
       <Notification notification={notification} onClose={() => notify(null)} />
@@ -255,7 +254,7 @@ export default function TeachersPage() {
 
       {deleteTarget && <div className="delete-modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="delete-teacher-title">
         <div className="delete-modal delete-modal-wide">
-          <p className="eyebrow mb-1">CONFIRM ACTION</p>
+          <p className="eyebrow mb-1">Confirm action</p>
           <h3 id="delete-teacher-title" className="h5 mb-2">Delete teacher?</h3>
           <p className="delete-modal-text">This will permanently remove <strong>{deleteTarget.name}</strong>.</p>
           {deleteTarget.course_count > 0 && <p className="delete-modal-warning" role="alert">

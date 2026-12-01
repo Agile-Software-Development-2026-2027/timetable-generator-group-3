@@ -5,7 +5,7 @@
 /* Page heading. */
 .campus-app.campus-app.campus-app .degrees-heading { margin-bottom: 16px !important; }
 .campus-app.campus-app.campus-app .degrees-heading .eyebrow { font-size: 9px; font-weight: 700; letter-spacing: .13em; color: #9ba5a9; margin-bottom: 0 !important; }
-.campus-app.campus-app.campus-app .degrees-heading h1 { font-size: 27px; line-height: 1.2; letter-spacing: -.045em; margin: 8px 0 5px !important; color: #30383b; font-weight: 700 !important; }
+.campus-app.campus-app.campus-app .degrees-heading h1 { font-size: 28px; line-height: 1.2; letter-spacing: -.01em; margin: 8px 0 4px !important; color: #30383b; font-weight: 500 !important; }
 .campus-app.campus-app.campus-app .degrees-heading p:last-child { margin: 0; color: #899499 !important; font-size: 12px; }
 
 /* Panel: the title row above a table becomes the top of the same card. */
@@ -24,7 +24,7 @@
 .campus-app.campus-app.campus-app .catalogue-search input { font-size: 10px; color: #424b4f; }
 .campus-app.campus-app.campus-app .catalogue-search input::placeholder { color: #a0a9ad; }
 .campus-app.campus-app.campus-app .catalogue-search:focus-within { border-color: #b71918; box-shadow: 0 0 0 3px #b7191818; }
-.campus-app.campus-app.campus-app .room-filters-label { font-size: 9px; font-weight: 700; letter-spacing: .1em; color: #9da6aa; text-transform: uppercase; }
+.campus-app.campus-app.campus-app .room-filters-label { font-size: 12px; font-weight: 500; letter-spacing: 0; color: #9da6aa; }
 .campus-app.campus-app.campus-app .filter-chip { height: 28px; border: 1px solid #e5e9ea; border-radius: 6px; background: #fff; color: #707b80; font-size: 10px; font-weight: 600; padding: 0 9px; }
 .campus-app.campus-app.campus-app .filter-chip.is-active { border-color: #f3d8d7; background: #faeae9; color: #a71e1b; }
 
@@ -101,7 +101,7 @@
 .campus-app .slot-day-input:focus-visible + .slot-day-chip { outline: 3px solid #e0323166; outline-offset: 2px; }
 
 .campus-app .slot-fields { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
-.campus-app .slot-fields .form-label { margin-bottom: 5px; font-size: 9px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: #9da6aa; }
+.campus-app .slot-fields .form-label { margin-bottom: 5px; font-size: 12px; font-weight: 500; letter-spacing: 0; color: #9da6aa; }
 .campus-app .slot-fields .form-control { height: 38px; padding: 0 10px; border: 1px solid #e5e9ea; border-radius: 7px; font-size: 13px; color: #383838; }
 .campus-app .slot-fields .form-control.is-invalid { border-color: #dc3545; }
 .campus-app .slot-actions { display: flex; justify-content: flex-end; padding: 16px 0 14px; }
@@ -109,7 +109,7 @@
 /* Preview: three figures, a bar with one segment per block, and the summary line. */
 .campus-app .slot-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 18px; }
 .campus-app .slot-stats > div { padding: 11px 12px; border: 1px solid #edf0f1; border-radius: 9px; background: #fafbfb; }
-.campus-app .slot-stats span { display: block; font-size: 9px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: #9da6aa; }
+.campus-app .slot-stats span { display: block; font-size: 12px; font-weight: 500; letter-spacing: 0; color: #9da6aa; }
 .campus-app .slot-stats strong { display: block; margin-top: 4px; font-size: 22px; font-weight: 700; letter-spacing: -.03em; color: #383838; font-variant-numeric: tabular-nums; }
 .campus-app .slot-stats > div:last-child strong { color: #b71918; }
 .campus-app .slot-day-bar { display: flex; gap: 3px; padding-bottom: 20px; margin-bottom: 14px; }

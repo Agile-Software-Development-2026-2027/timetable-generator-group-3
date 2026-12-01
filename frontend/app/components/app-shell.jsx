@@ -39,7 +39,7 @@ export function AppNav({ current }) {
           <button type="button" className="mobile-close" aria-label="Close navigation" onClick={() => setOpen(false)}><X size={20} /></button>
         </div>
         {links.length > 0 && <>
-          <div className="workspace-label">{role === "director" ? "MANAGEMENT" : "YOUR SPACE"}</div>
+          <div className="workspace-label">{role === "director" ? "Management" : "Your space"}</div>
           <div className="side-nav">
             {links.map(([href, label]) => {
               const Icon = NAV_ICONS[href] ?? LayoutDashboard;

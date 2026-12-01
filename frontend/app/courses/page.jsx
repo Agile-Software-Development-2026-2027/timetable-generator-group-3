@@ -404,8 +404,7 @@ export default function CoursesPage() {
       <AppNav current="/courses" />
       <main className="container degrees-main py-4">
         <header className="degrees-heading mb-3">
-          <p className="eyebrow mb-2">ACADEMIC PLANNING</p>
-          <h1 className="display-5 fw-semibold mb-1">Courses</h1>
+          <h1 className="display-5 fw-medium mb-1">Courses</h1>
           <p className="text-secondary mb-0">Manage courses, assignments and scheduling requirements.</p>
         </header>
 
@@ -453,7 +452,7 @@ export default function CoursesPage() {
             <section className="course-form-modal">
               <div className="degree-form-modal-header">
                 <div>
-                  <p className="eyebrow mb-1">{editingId ? "UPDATE COURSE" : "COURSE DETAILS"}</p>
+                  <p className="eyebrow mb-1">{editingId ? "Update course" : "Course details"}</p>
                   <h2 id="course-form-title" className="h4 mb-0">{editingId ? "Edit course" : "Create course"}</h2>
                 </div>
                 <button type="button" className="degree-modal-close" aria-label="Close form" onClick={closeForm}>×</button>
@@ -549,7 +548,7 @@ export default function CoursesPage() {
             <section className="course-form-modal course-assignment-modal">
               <div className="degree-form-modal-header">
                 <div>
-                  <p className="eyebrow mb-1">COURSE STAFFING</p>
+                  <p className="eyebrow mb-1">Course staffing</p>
                   <h2 id="assign-title" className="h4 mb-0">Assign teachers</h2>
                   <p className="text-secondary small mb-0 mt-1">{assignTarget.name}</p>
                 </div>
@@ -579,7 +578,7 @@ export default function CoursesPage() {
           <div className="delete-modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="delete-course-title">
             <section className="delete-modal" aria-describedby="delete-course-description">
               <div className="delete-modal-header">
-                <p className="eyebrow mb-1">CONFIRM ACTION</p>
+                <p className="eyebrow mb-1">Confirm action</p>
                 <h2 id="delete-course-title" className="h5 mb-0">
                   {deleteRequiresForce ? "Delete scheduled course?" : "Delete course?"}
                 </h2>

@@ -125,8 +125,7 @@ export default function UsersPage() {
     <AppNav current="/users" />
     <main className="container degrees-main py-4">
       <header className="degrees-heading mb-3">
-        <p className="eyebrow mb-2">ACCESS</p>
-        <h1 className="display-5 fw-semibold mb-1">Users</h1>
+        <h1 className="display-5 fw-medium mb-1">Users</h1>
         <p className="text-secondary mb-0">Invite people and link each account to its teacher or student record.</p>
       </header>
       <Notification notification={notification} onClose={() => notify(null)} />

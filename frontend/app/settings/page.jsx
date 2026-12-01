@@ -61,8 +61,7 @@ export default function SettingsPage() {
     <AppNav current="/settings" />
     <main className="container degrees-main py-4">
       <header className="degrees-heading mb-3">
-        <p className="eyebrow mb-2">BACKOFFICE</p>
-        <h1 className="display-5 fw-semibold mb-1">Slot configuration</h1>
+        <h1 className="display-5 fw-medium mb-1">Slot configuration</h1>
         <p className="text-secondary mb-0">Choose the working days and the time grid the timetable engine uses.</p>
       </header>
       <Notification notification={notification} onClose={() => notify(null)} />

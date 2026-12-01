@@ -802,7 +802,7 @@ body { background: var(--unical-pale-grey); color: var(--unical-dark-grey); }
 }
 @media (max-width: 575px) { .campus-app .availability-aside .slot-fields { grid-template-columns: minmax(0, 1fr); } }
 
-.availability-panel { margin: 0; padding: 1.5rem 1.6rem 1.35rem; border-radius: 14px; }
+.availability-panel { position: relative; margin: 0; padding: 1.5rem 1.6rem 1.35rem; border-radius: 14px; }
 .availability-heading { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 1rem 2rem; margin-bottom: 1.4rem; padding-bottom: 1.2rem; border-bottom: 1px solid #eef1f2; }
 .availability-title { margin: 0 0 .35rem; color: #30383b; font-size: 1.1rem; font-weight: 700; letter-spacing: -.01em; }
 .availability-help { max-width: 62ch; margin: 0; color: #7d898e; font-size: .84rem; line-height: 1.5; }
@@ -823,6 +823,19 @@ body { background: var(--unical-pale-grey); color: var(--unical-dark-grey); }
 .availability-available { background: #fff; }
 .availability-unavailable { background: repeating-linear-gradient(45deg, #eef0f2, #eef0f2 5px, #e2e6e8 5px, #e2e6e8 10px); border-color: #c9d0d3; }
 .availability-preferred { background: #e3f2e8; border-color: #5f9775; box-shadow: inset 0 0 0 1px rgba(95, 151, 117, .25); }
+/* Picked but not marked yet: a bordeaux outline over whatever the block shows now. */
+.availability-cell.is-selected { border-color: #b71918; box-shadow: 0 0 0 2px rgba(183, 25, 24, .22); background-color: #fdf4f4; }
+
+/* The menu that opens next to the picked blocks. */
+.availability-menu { position: absolute; z-index: 20; display: grid; width: 210px; padding: .45rem; border: 1px solid #eadede; border-radius: 12px; background: #fff; box-shadow: 0 16px 40px rgba(26, 45, 54, .18); animation: availability-menu-in .12s ease-out; }
+.availability-menu-title { margin: .2rem .5rem .4rem; color: #7d898e; font-size: .74rem; font-weight: 600; }
+.availability-menu-option { display: flex; align-items: center; gap: .6rem; padding: .5rem .55rem; border: 0; border-radius: 8px; background: none; color: #30383b; font-size: .86rem; font-weight: 600; text-align: left; }
+.availability-menu-option:hover, .availability-menu-option:focus-visible { background: #f6f1f1; outline: none; }
+.availability-menu-option:focus-visible { box-shadow: inset 0 0 0 2px #b71918; }
+.availability-menu-cancel { margin-top: .25rem; padding: .45rem .55rem; border: 0; border-top: 1px solid #f0f2f3; border-radius: 0 0 8px 8px; background: none; color: #7d898e; font-size: .8rem; text-align: left; }
+.availability-menu-cancel:hover, .availability-menu-cancel:focus-visible { color: #30383b; background: #fafbfb; outline: none; }
+@keyframes availability-menu-in { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .availability-menu { animation: none; } }
 .availability-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: .6rem; margin-top: 1.25rem; padding-top: 1.1rem; border-top: 1px solid #eef1f2; }
 .availability-dirty { margin-right: auto; display: inline-flex; align-items: center; gap: .4rem; color: #987a3e; font-size: .82rem; font-weight: 700; }
 .availability-dirty::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: #d2a13f; }

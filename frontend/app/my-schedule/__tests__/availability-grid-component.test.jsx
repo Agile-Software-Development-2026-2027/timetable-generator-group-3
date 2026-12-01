@@ -22,6 +22,14 @@ function mockApi(saved = [], put = (body) => Promise.resolve(JSON.parse(body))) 
 }
 
 const cell = (label) => screen.getByRole("button", { name: new RegExp(`^${label}`) });
+// Pick blocks with the pointer, from the first label to the last, then release.
+function pick(first, last = first) {
+  fireEvent.pointerDown(cell(first), { button: 0 });
+  if (last !== first) fireEvent.pointerEnter(cell(last));
+  fireEvent.pointerUp(window);
+}
+
+const choose = (state) => fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: state }));
 const putBody = () => JSON.parse(apiRequest.mock.calls.find(([, o]) => o?.method === "PUT")[1].body);
 
 beforeEach(() => vi.clearAllMocks());
@@ -46,28 +54,35 @@ describe("AvailabilityGrid", () => {
     expect(screen.queryByRole("table")).toBeNull();
   });
 
-  it("cycles a block when it is clicked", async () => {
+  it("marks a block only after an option is chosen in the menu", async () => {
     mockApi();
     render(<AvailabilityGrid teacherId={45} />);
-    const monday = await screen.findByRole("button", { name: /^Monday 09:00/ });
+    await screen.findByRole("button", { name: /^Monday 09:00/ });
 
-    fireEvent.pointerDown(monday, { button: 0 });
-    expect(monday).toHaveAccessibleName("Monday 09:00–09:30: Unavailable");
-    fireEvent.pointerDown(monday, { button: 0 });
-    expect(monday).toHaveAccessibleName("Monday 09:00–09:30: Preferred");
-    fireEvent.pointerDown(monday, { button: 0 });
-    expect(monday).toHaveAccessibleName("Monday 09:00–09:30: Available");
+    pick("Monday 09:00");
+    const menu = screen.getByRole("dialog", { name: "Mark 1 block" });
+    expect(cell("Monday 09:00")).toHaveAccessibleName("Monday 09:00–09:30: Available");
+    expect(cell("Monday 09:00")).toHaveClass("is-selected");
+    expect(document.activeElement).toBe(within(menu).getByRole("button", { name: "Available" }));
+
+    choose("Preferred");
+    expect(cell("Monday 09:00")).toHaveAccessibleName("Monday 09:00–09:30: Preferred");
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(cell("Monday 09:00")).not.toHaveClass("is-selected");
   });
 
-  it("selects several blocks by dragging", async () => {
+  it("marks every block of a drag at once", async () => {
     mockApi();
     render(<AvailabilityGrid teacherId={45} />);
     await screen.findByRole("button", { name: /^Monday 09:00/ });
 
     fireEvent.pointerDown(cell("Monday 09:00"), { button: 0 });
     fireEvent.pointerEnter(cell("Tuesday 09:30"));
+    expect(screen.queryByRole("dialog")).toBeNull();
     fireEvent.pointerUp(window);
     fireEvent.pointerEnter(cell("Tuesday 10:00"));
+    expect(screen.getByRole("dialog", { name: "Mark 4 blocks" })).toBeInTheDocument();
+    choose("Unavailable");
 
     for (const label of ["Monday 09:00", "Monday 09:30", "Tuesday 09:00", "Tuesday 09:30"]) {
       expect(cell(label).getAttribute("aria-label")).toMatch(/Unavailable$/);
@@ -75,14 +90,31 @@ describe("AvailabilityGrid", () => {
     expect(cell("Tuesday 10:00").getAttribute("aria-label")).toMatch(/Available$/);
   });
 
-  it("works with the keyboard: Enter cycles, arrows move", async () => {
+  it("closes the menu without changes on Cancel or Escape", async () => {
+    mockApi();
+    render(<AvailabilityGrid teacherId={45} />);
+    await screen.findByRole("button", { name: /^Monday 09:00/ });
+
+    pick("Monday 09:00");
+    choose("Cancel");
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(document.activeElement).toBe(cell("Monday 09:00"));
+
+    pick("Monday 09:30");
+    fireEvent.keyDown(document, { key: "Escape" });
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(screen.queryByText("Unsaved changes")).toBeNull();
+  });
+
+  it("works with the keyboard: Enter opens the menu, arrows move", async () => {
     mockApi();
     render(<AvailabilityGrid teacherId={45} />);
     const monday = await screen.findByRole("button", { name: /^Monday 09:00/ });
 
     fireEvent.click(monday, { detail: 0 });
+    choose("Unavailable");
     expect(monday).toHaveAccessibleName("Monday 09:00–09:30: Unavailable");
-    monday.focus();
+    expect(document.activeElement).toBe(monday);
     fireEvent.keyDown(monday, { key: "ArrowRight" });
     expect(document.activeElement).toBe(cell("Tuesday 09:00"));
     fireEvent.keyDown(document.activeElement, { key: "ArrowDown" });
@@ -96,9 +128,8 @@ describe("AvailabilityGrid", () => {
     render(<AvailabilityGrid teacherId={45} onDirtyChange={onDirtyChange} onSaved={onSaved} />);
     await screen.findByRole("button", { name: /^Monday 09:00/ });
 
-    fireEvent.pointerDown(cell("Monday 09:00"), { button: 0 });
-    fireEvent.pointerEnter(cell("Monday 09:30"));
-    fireEvent.pointerUp(window);
+    pick("Monday 09:00", "Monday 09:30");
+    choose("Unavailable");
     expect(screen.getByText("Unsaved changes")).toBeInTheDocument();
     expect(onDirtyChange).toHaveBeenLastCalledWith(true);
 
@@ -118,7 +149,8 @@ describe("AvailabilityGrid", () => {
     mockApi();
     render(<AvailabilityGrid teacherId={45} />);
     await screen.findByRole("button", { name: /^Monday 09:00/ });
-    fireEvent.pointerDown(cell("Monday 09:00"), { button: 0 });
+    pick("Monday 09:00");
+    choose("Unavailable");
 
     fireEvent.click(screen.getByRole("button", { name: "Discard changes" }));
 
@@ -129,7 +161,8 @@ describe("AvailabilityGrid", () => {
     mockApi([], () => Promise.reject(new Error("Entry 1: Saturday is not a working day.")));
     render(<AvailabilityGrid teacherId={45} />);
     await screen.findByRole("button", { name: /^Monday 09:00/ });
-    fireEvent.pointerDown(cell("Monday 09:00"), { button: 0 });
+    pick("Monday 09:00");
+    choose("Unavailable");
 
     fireEvent.click(screen.getByRole("button", { name: "Save availability" }));
 
@@ -161,9 +194,8 @@ describe("AvailabilityGrid lunch break", () => {
     fireEvent.keyDown(cell("Monday 12:00"), { key: "ArrowDown" });
     expect(document.activeElement).toBe(cell("Monday 14:30"));
 
-    fireEvent.pointerDown(cell("Monday 12:00"), { button: 0 });
-    fireEvent.pointerEnter(cell("Monday 14:30"));
-    fireEvent.pointerUp(window);
+    pick("Monday 12:00", "Monday 14:30");
+    choose("Unavailable");
     fireEvent.click(screen.getByRole("button", { name: "Save availability" }));
 
     await screen.findByText("Availability saved.");

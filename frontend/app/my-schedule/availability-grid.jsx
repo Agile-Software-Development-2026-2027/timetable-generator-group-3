@@ -4,7 +4,7 @@ import { Fragment, useEffect, useRef, useState } from "react";
 import { apiRequest } from "../../lib/api.js";
 import {
   STATES, STATE_LABELS, cellKey, cellsFromEntries, daysFromGrid, entriesFromCells, gapBefore, keysBetween,
-  nextState, sameCells, setCells,
+  sameCells, setCells,
 } from "./availability-grid.mjs";
 
 const LEAVE_MESSAGE = "You have unsaved availability changes. Leave this page without saving?";
@@ -28,6 +28,15 @@ export function useLeaveWarning(dirty) {
       document.removeEventListener("click", linkClick, true);
     };
   }, [dirty]);
+}
+
+// Where the menu opens: just below the last picked block, kept inside the panel.
+function menuPlacement(cell, container) {
+  const box = cell.getBoundingClientRect();
+  const frame = container.getBoundingClientRect();
+  const width = 210;
+  const left = Math.min(Math.max(box.left - frame.left, 12), Math.max(frame.width - width - 12, 12));
+  return { top: `${box.bottom - frame.top + 6}px`, left: `${left}px` };
 }
 
 // Placeholder grid while the slot configuration and the saved availability load.
@@ -54,7 +63,11 @@ export default function AvailabilityGrid({ teacherId, onDirtyChange, onSaved }) 
   const [status, setStatus] = useState("loading");
   const [message, setMessage] = useState(null);
   const [saving, setSaving] = useState(false);
+  // The blocks picked by a click or a drag; the menu opens once the pick is finished.
+  const [selection, setSelection] = useState(null);
   const drag = useRef(null);
+  const panel = useRef(null);
+  const menu = useRef(null);
   const endpoint = `/teachers/${teacherId}/availability`;
 
   useEffect(() => {
@@ -81,34 +94,68 @@ export default function AvailabilityGrid({ teacherId, onDirtyChange, onSaved }) 
   const dirty = !sameCells(cells, saved);
   useEffect(() => { onDirtyChange?.(dirty); }, [dirty, onDirtyChange]);
 
+  // Releasing the pointer ends the drag and opens the menu for the picked blocks.
   useEffect(() => {
-    const stop = () => { drag.current = null; };
+    const stop = () => {
+      if (!drag.current) return;
+      drag.current = null;
+      setSelection((current) => (current ? { ...current, open: true } : current));
+    };
     window.addEventListener("pointerup", stop);
     return () => window.removeEventListener("pointerup", stop);
   }, []);
+
+  // Focus the first option when the menu opens; Escape or a click outside closes it.
+  useEffect(() => {
+    if (!selection?.open) return undefined;
+    menu.current?.querySelector("button")?.focus();
+    const closeOnEscape = (event) => { if (event.key === "Escape") closeMenu(); };
+    const closeOnOutside = (event) => {
+      if (!menu.current?.contains(event.target) && !event.target.closest?.(".availability-cell")) closeMenu();
+    };
+    document.addEventListener("keydown", closeOnEscape);
+    document.addEventListener("pointerdown", closeOnOutside);
+    return () => {
+      document.removeEventListener("keydown", closeOnEscape);
+      document.removeEventListener("pointerdown", closeOnOutside);
+    };
+  }, [selection?.open]);
 
   function update(next) {
     setMessage(null);
     setCellState(next);
   }
 
+  function select(from, to, open) {
+    setSelection({ from, to, keys: keysBetween(days, from, to), open });
+  }
+
   function startDrag(event, dayIndex, slotIndex) {
     if (event.button > 0) return; // only the main button (or touch) starts a selection
-    const key = cellKey(days[dayIndex].weekday, days[dayIndex].slots[slotIndex].index);
-    const state = nextState(cells[key] ?? "available");
-    drag.current = { from: { dayIndex, slotIndex }, state, base: cells };
-    update(setCells(cells, [key], state));
+    const from = { dayIndex, slotIndex };
+    drag.current = from;
+    select(from, from, false);
   }
 
   function extendDrag(dayIndex, slotIndex) {
     if (!drag.current) return;
-    const { from, state, base } = drag.current;
-    update(setCells(base, keysBetween(days, from, { dayIndex, slotIndex }), state));
+    select(drag.current, { dayIndex, slotIndex }, false);
   }
 
-  // Keyboard: Enter or Space cycles the block (a click with detail 0), arrows move between blocks.
-  function keyboardClick(event, key) {
-    if (event.detail === 0) update(setCells(cells, [key], nextState(cells[key] ?? "available")));
+  // Keyboard: Enter or Space on a block (a click with detail 0) opens the menu for that block.
+  function keyboardClick(event, dayIndex, slotIndex) {
+    if (event.detail === 0) select({ dayIndex, slotIndex }, { dayIndex, slotIndex }, true);
+  }
+
+  function closeMenu() {
+    const corner = selection?.to;
+    setSelection(null);
+    if (corner) panel.current?.querySelector(`[data-cell="${corner.dayIndex}-${corner.slotIndex}"]`)?.focus();
+  }
+
+  function apply(state) {
+    update(setCells(cells, selection.keys, state));
+    closeMenu();
   }
 
   function moveFocus(event, dayIndex, slotIndex) {
@@ -143,13 +190,19 @@ export default function AvailabilityGrid({ teacherId, onDirtyChange, onSaved }) 
   const rows = days[0]?.slots ?? [];
   const counts = Object.values(cells).reduce((total, state) => ({ ...total, [state]: (total[state] ?? 0) + 1 }), {});
 
-  return <section className="card campus-card availability-panel" aria-labelledby="availability-title">
+  const selected = new Set(selection?.keys ?? []);
+  const corner = selection?.to;
+  const anchor = selection?.open && corner
+    ? panel.current?.querySelector(`[data-cell="${corner.dayIndex}-${corner.slotIndex}"]`) : null;
+  const menuPosition = anchor && panel.current ? menuPlacement(anchor, panel.current) : null;
+
+  return <section ref={panel} className="card campus-card availability-panel" aria-labelledby="availability-title">
     <div className="availability-heading">
       <div>
         <h2 id="availability-title" className="availability-title">Weekly availability</h2>
         <p className="availability-help">
-          Click a block to switch between Available, Unavailable and Preferred. Drag to change several blocks.
-          With the keyboard, use the arrow keys and Enter.
+          Click a block, or drag across several, then choose how to mark them.
+          With the keyboard, move with the arrow keys and press Enter.
         </p>
       </div>
       <ul className="availability-legend" aria-label="Availability key">
@@ -185,11 +238,11 @@ export default function AvailabilityGrid({ teacherId, onDirtyChange, onSaved }) 
               const state = cells[key] ?? "available";
               return <td key={day.weekday}>
                 <button type="button" data-cell={`${dayIndex}-${slotIndex}`}
-                  className={`availability-cell availability-${state}`}
+                  className={`availability-cell availability-${state}${selected.has(key) ? " is-selected" : ""}`}
                   aria-label={`${day.name} ${slot.start}–${slot.end}: ${STATE_LABELS[state]}`}
                   onPointerDown={(event) => startDrag(event, dayIndex, slotIndex)}
                   onPointerEnter={() => extendDrag(dayIndex, slotIndex)}
-                  onClick={(event) => keyboardClick(event, key)}
+                  onClick={(event) => keyboardClick(event, dayIndex, slotIndex)}
                   onKeyDown={(event) => moveFocus(event, dayIndex, slotIndex)} />
               </td>;
             })}
@@ -198,6 +251,19 @@ export default function AvailabilityGrid({ teacherId, onDirtyChange, onSaved }) 
           })}
         </tbody>
       </table>
+    </div>}
+
+    {selection?.open && <div ref={menu} className="availability-menu" role="dialog"
+      aria-label={`Mark ${selection.keys.length} ${selection.keys.length === 1 ? "block" : "blocks"}`}
+      style={menuPosition ?? undefined}>
+      <p className="availability-menu-title">
+        Mark {selection.keys.length} {selection.keys.length === 1 ? "block" : "blocks"} as
+      </p>
+      {STATES.map((state) => <button key={state} type="button" className="availability-menu-option"
+        onClick={() => apply(state)}>
+        <i className={`availability-swatch availability-${state}`} aria-hidden="true" />{STATE_LABELS[state]}
+      </button>)}
+      <button type="button" className="availability-menu-cancel" onClick={closeMenu}>Cancel</button>
     </div>}
 
     {message && <p className={`availability-message availability-message-${message.type}`}

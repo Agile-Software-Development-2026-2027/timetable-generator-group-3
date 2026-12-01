@@ -123,6 +123,7 @@ describe("MyCoursesPanel", () => {
     setup({ loading: true });
 
     expect(screen.getByRole("status")).toHaveTextContent("Loading your courses");
+    expect(screen.getByRole("status")).toHaveClass("courses-skeleton");
     expect(screen.queryByRole("button", { name: "Add Computer Networks" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", {
       name: "Remove Statistics",

@@ -2,7 +2,6 @@
 
 import { useEffect, useId, useRef, useState } from "react";
 import { Search } from "lucide-react";
-import { LoadingText } from "../components/loading.jsx";
 import { getCourseColors } from "../calendar/sessions.mjs";
 import { clashesFor, overlaps, sessionsByCourse, slotLabel } from "./course-schedule.mjs";
 
@@ -95,6 +94,41 @@ function ClashDialog({ course, clashes, busy, onCancel, onConfirm }) {
   </div>;
 }
 
+// The page's own shape while it loads: both lists with placeholder rows, so nothing
+// jumps when the courses arrive. Electives also hold a place for the week strip.
+export function CoursesSkeleton() {
+  const rows = (count, elective) => Array.from({ length: count }, (_, index) => (
+    <li key={index} className={`course-row${elective ? " course-row-elective" : ""}`}>
+      <i className="course-row-dot courses-skeleton-dot" />
+      <div className="course-row-name">
+        <i className="skeleton-bar courses-skeleton-title" style={{ width: `${48 + ((index * 17) % 30)}%` }} />
+        <i className="skeleton-bar courses-skeleton-line" />
+      </div>
+      {elective && <div className="week-strip">
+        {[0, 1, 2, 3, 4].map((day) => <div key={day} className="week-strip-day">
+          <div className="week-strip-track" />
+        </div>)}
+      </div>}
+      <div className="courses-skeleton-slots">
+        <i className="skeleton-bar" /><i className="skeleton-bar" />
+      </div>
+      <div className="course-row-action">
+        {elective && <i className="skeleton-bar courses-skeleton-button" />}
+      </div>
+    </li>
+  ));
+
+  return <div className="my-courses courses-skeleton" role="status">
+    <span className="visually-hidden">Loading your courses...</span>
+    {[["Your courses", 4, false], ["Elective courses", 3, true]].map(([title, count, elective]) => (
+      <section key={title} className="my-courses-section" aria-hidden="true">
+        <header className="my-courses-head"><h2>{title}</h2></header>
+        <ul className="course-list">{rows(count, elective)}</ul>
+      </section>
+    ))}
+  </div>;
+}
+
 function CourseDot({ course }) {
   const [, color] = getCourseColors(course.id);
   return <i className="course-row-dot" style={{ background: color }} aria-hidden="true" />;
@@ -161,11 +195,7 @@ export default function MyCoursesPanel({
   }
 
   if (loading) {
-    return (
-      <p className="slot-card py-3" role="status">
-        <LoadingText>Loading your courses...</LoadingText>
-      </p>
-    );
+    return <CoursesSkeleton />;
   }
 
   return (

@@ -928,3 +928,16 @@ body { background: var(--unical-pale-grey); color: var(--unical-dark-grey); }
 .generation-confirm-heading-copy .eyebrow, .page-heading .eyebrow {
   font-size: 12px; font-weight: 500; letter-spacing: 0; text-transform: none;
 }
+
+/* My courses placeholder: the same rows as the loaded page, in soft grey. */
+.courses-skeleton .courses-skeleton-dot { background: #e4e4e7; }
+.courses-skeleton .course-row-name { display: grid; gap: 8px; }
+.courses-skeleton .courses-skeleton-title { height: 12px; }
+.courses-skeleton .courses-skeleton-line { width: 30%; height: 10px; }
+.courses-skeleton-slots { display: grid; gap: 8px; width: 200px; }
+.courses-skeleton-slots .skeleton-bar { height: 10px; }
+.courses-skeleton-slots .skeleton-bar + .skeleton-bar { width: 70%; }
+.courses-skeleton .courses-skeleton-button { width: 56px; height: 32px; border-radius: 8px; }
+.courses-skeleton .week-strip-track { animation: calendar-skeleton-pulse 1.6s ease-in-out infinite; }
+.courses-skeleton .week-strip { padding-bottom: 16px; }
+@media (prefers-reduced-motion: reduce) { .courses-skeleton .week-strip-track { animation: none; } }

@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { AppNav } from "../components/app-shell.jsx";
 import { CalendarSkeleton, LoadingText } from "../components/loading.jsx";
 import { useAuth } from "../components/auth-provider.jsx";
+import { CoursesSkeleton } from "./my-courses-panel.jsx";
 
 export default function StudentTimetableContent({
   Calendar,
@@ -106,7 +107,7 @@ export default function StudentTimetableContent({
 
       {loading && (
         view === "courses"
-          ? <p role="status" className="slot-card mb-3 py-3 text-secondary"><LoadingText>Loading your courses...</LoadingText></p>
+          ? <CoursesSkeleton />
           : <section className="card campus-card timetable-card mb-3"><CalendarSkeleton label="Loading your timetable..." /></section>
       )}
 

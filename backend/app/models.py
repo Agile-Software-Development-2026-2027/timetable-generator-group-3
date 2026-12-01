@@ -11,6 +11,7 @@ from sqlalchemy import (
     ForeignKey,
     Index,
     Integer,
+    JSON,
     String,
     Table,
     Time,
@@ -454,6 +455,33 @@ class TimetablePublication(Base):
         ForeignKey("app_user.id", ondelete="RESTRICT"),
         nullable=False,
     )
+
+    degree: Mapped["Degree"] = relationship()
+    publisher: Mapped["AppUser"] = relationship()
+
+
+class TimetableVersion(Base):
+    """KAN-66: one row per publication, with a snapshot of the published sessions.
+
+    `sessions` is a JSON list of {course_id, course_name, room_id, room_code,
+    weekday, start_time, end_time}. Names are copied so an old version still
+    reads well after a course or room is renamed or deleted.
+    """
+
+    __tablename__ = "timetable_version"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    degree_id: Mapped[int] = mapped_column(
+        ForeignKey("degree.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    label: Mapped[str | None] = mapped_column(String(255))
+    published_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
+    published_by: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("app_user.id", ondelete="RESTRICT"), nullable=False
+    )
+    sessions: Mapped[list] = mapped_column(JSON, nullable=False)
 
     degree: Mapped["Degree"] = relationship()
     publisher: Mapped["AppUser"] = relationship()

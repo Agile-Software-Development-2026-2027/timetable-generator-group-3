@@ -2,8 +2,9 @@
 
 import { useEffect, useState } from "react";
 import { apiRequest } from "../../lib/api.js";
+import { VersionsPanel } from "./versions-panel.jsx";
 
-export function PublicationPanel({ degreeId, degreeName, revision = 0 }) {
+export function PublicationPanel({ degreeId, degreeName, revision = 0, onRestored }) {
   const [role, setRole] = useState(null);
   const [status, setStatus] = useState(null);
   const [loading, setLoading] = useState(false);
@@ -86,6 +87,7 @@ export function PublicationPanel({ degreeId, degreeName, revision = 0 }) {
           aria-haspopup="dialog" onClick={() => setInfoOpen(true)}>
           Show publication info
         </button>
+        <VersionsPanel degreeId={degreeId} degreeName={degreeName} onRestored={onRestored} />
       </div>
       {infoOpen && (
         <div className="generation-confirm-backdrop publication-info-backdrop" role="presentation"

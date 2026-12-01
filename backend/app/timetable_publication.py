@@ -10,7 +10,9 @@ from sqlalchemy.orm import Session
 
 from app.auth import CurrentUser, get_current_user, require_degree_access
 from app.database import get_session
-from app.models import Course, Degree, PublishedSession, ScheduleSession, TimetablePublication
+from app.models import (
+    Course, Degree, PublishedSession, ScheduleSession, TimetablePublication, TimetableVersion,
+)
 
 router = APIRouter(tags=["timetable"])
 Database = Annotated[Session, Depends(get_session)]
@@ -36,6 +38,19 @@ def require_degree(session: Session, degree_id: int, *, lock: bool = False) -> D
 def signature(record):
     return (record.course_id, record.room_id, record.weekday,
             record.start_time, record.end_time)
+
+
+def snapshot_row(row: ScheduleSession) -> dict:
+    """One session as stored in a KAN-66 version snapshot."""
+    return {
+        "course_id": row.course_id,
+        "course_name": row.course.name,
+        "room_id": row.room_id,
+        "room_code": row.room.code if row.room else None,
+        "weekday": row.weekday,
+        "start_time": row.start_time.isoformat(timespec="seconds"),
+        "end_time": row.end_time.isoformat(timespec="seconds"),
+    }
 
 
 def _status(session: Session, degree_id: int) -> PublicationStatus:
@@ -102,12 +117,18 @@ def publish_timetable(
                 end_time=row.end_time,
             ) for row in draft
         )
+        published_at = datetime.now(timezone.utc)
         publication = session.get(TimetablePublication, degree_id)
         if publication is None:
             publication = TimetablePublication(degree_id=degree_id)
             session.add(publication)
-        publication.published_at = datetime.now(timezone.utc)
+        publication.published_at = published_at
         publication.published_by = user.id
+        # KAN-66: keep this publication in the history.
+        session.add(TimetableVersion(
+            degree_id=degree_id, published_at=published_at, published_by=user.id,
+            sessions=[snapshot_row(row) for row in draft],
+        ))
         session.commit()
     except Exception:
         session.rollback()

@@ -758,6 +758,12 @@ export default function TimetablePage() {
       setGenerating(false);
     }
   }
+  // KAN-66: a version restored into the draft replaces the sessions on screen.
+  async function reloadAfterRestore() {
+    setSessions(await fetchAllSessions(request));
+    setPublicationRevision((value) => value + 1);
+  }
+
     async function clearTimetable() {
     if (!selectedDegreeId) {
       setScheduleError("Please select a degree programme first.");
@@ -1072,6 +1078,7 @@ export default function TimetablePage() {
                 degreeId={selectedDegreeId}
                 degreeName={degreeName}
                 revision={publicationRevision}
+                onRestored={reloadAfterRestore}
               />
 
             </div>

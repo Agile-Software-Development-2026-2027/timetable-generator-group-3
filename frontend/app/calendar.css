@@ -178,3 +178,29 @@
 .campus-app.calendar-page .calendar-conflict-details {
   margin-block: 12px;
 }
+
+/* KAN-66: published versions dialog. */
+.versions-dialog { width: min(100%, 640px); }
+.versions-dialog .version-list { display: grid; gap: .5rem; margin: 0 0 1.2rem; padding: 0; list-style: none; }
+.versions-dialog .version-item { display: flex; align-items: flex-start; gap: .75rem; padding: .75rem .85rem; border: 1px solid #e8edef; border-radius: 10px; background: #fff; }
+.versions-dialog .version-item .form-check-input { margin-top: .25rem; flex: 0 0 auto; }
+.versions-dialog .version-item-body { display: grid; flex: 1 1 auto; gap: .15rem; min-width: 0; }
+.versions-dialog .version-item-body strong { color: #30383b; font-size: .92rem; overflow-wrap: anywhere; }
+.versions-dialog .version-item-actions { display: flex; flex: 0 0 auto; gap: .35rem; }
+.versions-dialog .version-label-form { display: flex; gap: .35rem; }
+.versions-dialog .version-restore-confirm { margin-top: .5rem; padding: .65rem .75rem; border-radius: 8px; background: #fbf3f3; color: #5d3434; font-size: .85rem; }
+.versions-dialog .version-restore-confirm .btn + .btn { margin-left: .35rem; }
+.versions-dialog .version-notice { padding: .6rem .75rem; border-radius: 8px; background: #edf6ef; color: #2f5d3a; font-size: .85rem; }
+.versions-dialog .version-comparison { display: grid; gap: .9rem; }
+.versions-dialog .version-comparison-heading { display: flex; align-items: center; justify-content: space-between; gap: .75rem; font-size: .88rem; }
+.versions-dialog .version-changes { padding: .7rem .85rem; border-left: 3px solid #d6dbdd; border-radius: 6px; background: #f8f9f9; }
+.versions-dialog .version-changes h4 { display: flex; gap: .4rem; margin: 0 0 .4rem; font-size: .85rem; font-weight: 700; }
+.versions-dialog .version-changes h4 span { color: #7d898e; font-weight: 600; }
+.versions-dialog .version-changes ul { margin: 0; padding-left: 1rem; font-size: .84rem; color: #4b5559; }
+.versions-dialog .version-changes-added { border-left-color: #3f8a55; background: #f1f8f3; }
+.versions-dialog .version-changes-removed { border-left-color: #b71918; background: #fbf3f3; }
+.versions-dialog .version-changes-moved { border-left-color: #c58a1b; background: #fcf7ec; }
+@media (max-width: 575px) {
+  .versions-dialog .version-item { flex-wrap: wrap; }
+  .versions-dialog .version-item-actions { width: 100%; justify-content: flex-end; }
+}

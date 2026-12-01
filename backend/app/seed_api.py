@@ -112,6 +112,7 @@ def list_imported_records(degree_id: int | None = None):
             "year_id": c.year_id, "semester_id": c.semester_id,
             "weekly_hours": c.weekly_hours, "enrolled_students": c.enrolled_students,
             "requires_lab": c.requires_lab,
+            "requires_computers": c.requires_computers,
             "teachers": [{"id": t.id, "name": t.name, "identifier": t.identifier} for t in c.teachers],
         } for c in courses]
 

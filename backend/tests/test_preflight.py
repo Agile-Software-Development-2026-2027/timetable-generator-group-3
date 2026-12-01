@@ -22,7 +22,7 @@ def problem():
         session_duration_minutes=60,
         enrolled_students=30,
         requires_lab=False,
-        requires_projector=False,
+        requires_projector=False, requires_computers=False,
         teachers=[teacher],
     )
 
@@ -31,7 +31,7 @@ def problem():
         code="ROOM-1",
         capacity=50,
         is_lab=False,
-        has_projector=True,
+        has_projector=True, has_computers=False,
     )
 
     slots = {
@@ -148,7 +148,7 @@ def test_combined_room_requirements(problem):
             code="LAB-1",
             capacity=50,
             is_lab=True,
-            has_projector=False,
+            has_projector=False, has_computers=False,
         )
     )
 
@@ -196,7 +196,7 @@ def preflight_client(auth_client, session, course):
     )
     session.commit()
 
-    return auth_client("director")
+    return auth_client("director", degree_ids=[course.degree_id])
 
 
 def test_preflight_api_clean_dataset(preflight_client, course):
@@ -487,7 +487,7 @@ def test_preflight_sample_dataset_performance(auth_client, session):
 
     assert degree is not None
 
-    director = auth_client("director")
+    director = auth_client("director", degree_ids=[degree.id])
     url = f"/timetable/preflight?degree_id={degree.id}"
 
     durations = []

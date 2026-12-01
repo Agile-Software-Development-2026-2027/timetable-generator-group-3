@@ -77,6 +77,9 @@ For the full engine (KAN-15 / KAN-16) add these additional constraints:
 
 % Projector requirement.
 :- assign(C, R, _, _), requires_projector(C), not has_projector(R).
+
+% Computer requirement (KAN-65).
+:- assign(C, R, _, _), requires_computers(C), not has_computers(R).
 ```
 
 ### Soft constraints / optimisation (KAN-41)

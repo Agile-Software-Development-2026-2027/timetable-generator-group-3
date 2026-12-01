@@ -1,10 +1,18 @@
-import pytest
+import uuid
+
+from fastapi.testclient import TestClient
+
+from app.main import app
+from app.models import AppUser, Degree
 
 
-@pytest.fixture
-def director_client(auth_client):
-    return auth_client("director")
-    
+def manage_degree(session, director_client, course):
+    """KAN-60: let the test director manage the degree of the `course` fixture."""
+    director = session.get(AppUser, director_client.user_id)
+    director.degrees.append(session.get(Degree, course.degree_id))
+    session.commit()
+
+
 def test_create_degree_generates_years_and_semesters(director_client):
     response = director_client.post(
         "/degrees",
@@ -60,7 +68,8 @@ def test_list_degrees_reports_course_count(director_client):
     assert physics["years"] == 1
 
 
-def test_degree_details_reports_per_year_course_counts_after_adding_year(director_client, course):
+def test_degree_details_reports_per_year_course_counts_after_adding_year(director_client, session, course):
+    manage_degree(session, director_client, course)
     degree_id = course.degree_id
     details = director_client.get(f"/degrees/{degree_id}")
     assert details.status_code == 200
@@ -101,7 +110,9 @@ def test_delete_degree(director_client):
     assert director_client.delete(f"/degrees/{created['id']}").status_code == 204
     assert director_client.get(f"/degrees/{created['id']}").status_code == 404
 
-def test_list_degrees_keeps_course_counts_separate(director_client, course):
+
+def test_list_degrees_keeps_course_counts_separate(director_client, session, course):
+    manage_degree(session, director_client, course)
     created = director_client.post(
         "/degrees",
         json={"name": "Mathematics", "years": 1},
@@ -117,15 +128,17 @@ def test_list_degrees_keeps_course_counts_separate(director_client, course):
     assert degrees["Mathematics"]["courses"] == 0
 
 
-def test_kan59_delete_degree_with_students(director_client):
-    response = director_client.post(
+def test_kan59_delete_degree_with_students(auth_client):
+    director = auth_client("director")
+
+    response = director.post(
         "/degrees",
         json={"name": "Student Degree", "years": 2},
     )
     assert response.status_code == 201
     degree = response.json()
 
-    response = director_client.post(
+    response = director.post(
         "/students",
         json={
             "name": "Alice Student",
@@ -137,23 +150,31 @@ def test_kan59_delete_degree_with_students(director_client):
     assert response.status_code == 201
     student_id = response.json()["id"]
 
-    response = director_client.delete(f"/degrees/{degree['id']}")
+    response = director.delete(f"/degrees/{degree['id']}")
 
     assert response.status_code == 409
     assert "students" in response.json()["detail"].lower()
-    assert director_client.get(f"/degrees/{degree['id']}").status_code == 200
-    assert director_client.get(f"/students/{student_id}").status_code == 200
+
+    assert director.get(
+        f"/degrees/{degree['id']}"
+    ).status_code == 200
+
+    assert director.get(
+        f"/students/{student_id}"
+    ).status_code == 200
 
 
-def test_kan59_remove_year_with_students(director_client):
-    response = director_client.post(
+def test_kan59_remove_year_with_students(auth_client):
+    director = auth_client("director")
+
+    response = director.post(
         "/degrees",
         json={"name": "Protected Academic Year", "years": 2},
     )
     assert response.status_code == 201
     degree = response.json()
 
-    response = director_client.post(
+    response = director.post(
         "/students",
         json={
             "name": "Second Year Student",
@@ -165,7 +186,7 @@ def test_kan59_remove_year_with_students(director_client):
     assert response.status_code == 201
     student_id = response.json()["id"]
 
-    response = director_client.put(
+    response = director.put(
         f"/degrees/{degree['id']}",
         json={
             "name": degree["name"],
@@ -177,24 +198,28 @@ def test_kan59_remove_year_with_students(director_client):
     assert response.status_code == 409
     assert "students" in response.json()["detail"].lower()
 
-    current = director_client.get(f"/degrees/{degree['id']}")
+    current = director.get(f"/degrees/{degree['id']}")
+
     assert current.status_code == 200
     assert len(current.json()["years"]) == 2
 
-    student = director_client.get(f"/students/{student_id}")
+    student = director.get(f"/students/{student_id}")
+
     assert student.status_code == 200
     assert student.json()["year_id"] == degree["years"][1]["id"]
 
 
-def test_kan59_remove_empty_year(director_client):
-    response = director_client.post(
+def test_kan59_remove_empty_year(auth_client):
+    director = auth_client("director")
+
+    response = director.post(
         "/degrees",
         json={"name": "Degree With Empty Year", "years": 2},
     )
     assert response.status_code == 201
     degree = response.json()
 
-    response = director_client.post(
+    response = director.post(
         "/students",
         json={
             "name": "First Year Student",
@@ -206,7 +231,7 @@ def test_kan59_remove_empty_year(director_client):
     assert response.status_code == 201
     student_id = response.json()["id"]
 
-    response = director_client.put(
+    response = director.put(
         f"/degrees/{degree['id']}",
         json={
             "name": degree["name"],
@@ -219,18 +244,22 @@ def test_kan59_remove_empty_year(director_client):
     assert len(response.json()["years"]) == 1
     assert response.json()["years"][0]["id"] == degree["years"][0]["id"]
 
-    assert director_client.get(f"/students/{student_id}").status_code == 200
+    assert director.get(
+        f"/students/{student_id}"
+    ).status_code == 200
 
 
-def test_kan59_delete_degree_after_removing_students(director_client):
-    response = director_client.post(
+def test_kan59_delete_degree_after_removing_students(auth_client):
+    director = auth_client("director")
+
+    response = director.post(
         "/degrees",
         json={"name": "Removable Student Degree", "years": 1},
     )
     assert response.status_code == 201
     degree = response.json()
 
-    response = director_client.post(
+    response = director.post(
         "/students",
         json={
             "name": "Temporary Student",
@@ -242,8 +271,54 @@ def test_kan59_delete_degree_after_removing_students(director_client):
     assert response.status_code == 201
     student_id = response.json()["id"]
 
-    assert director_client.delete(f"/degrees/{degree['id']}").status_code == 409
-    assert director_client.delete(f"/students/{student_id}").status_code == 204
-    assert director_client.delete(f"/degrees/{degree['id']}").status_code == 204
-    assert director_client.get(f"/degrees/{degree['id']}").status_code == 404
+    assert director.delete(
+        f"/degrees/{degree['id']}"
+    ).status_code == 409
 
+    assert director.delete(
+        f"/students/{student_id}"
+    ).status_code == 204
+
+    assert director.delete(
+        f"/degrees/{degree['id']}"
+    ).status_code == 204
+
+    assert director.get(
+        f"/degrees/{degree['id']}"
+    ).status_code == 404
+
+
+def test_directors_only_see_assigned_degrees(
+    director_client, session, make_token
+):
+    director_one = AppUser(id=uuid.uuid4(), role="director")
+    director_two = AppUser(id=uuid.uuid4(), role="director")
+
+    degree_one = Degree(name="Computer Science")
+    degree_two = Degree(name="Mathematics")
+
+    director_one.degrees.append(degree_one)
+    director_two.degrees.append(degree_two)
+
+    session.add_all([director_one, director_two])
+    session.commit()
+    token_one = make_token(director_one.id)
+    token_two = make_token(director_two.id)
+
+    director_client_one = TestClient(
+        app, headers={"Authorization": f"Bearer {token_one}"}
+    )
+    director_client_two = TestClient(
+        app, headers={"Authorization": f"Bearer {token_two}"}
+    )
+
+    response_one = director_client_one.get("/degrees")
+    response_two = director_client_two.get("/degrees")
+    cross_access = director_client_one.get(f"/degrees/{degree_two.id}")
+    assert cross_access.status_code == 403
+
+    assert response_one.status_code == 200
+    assert response_two.status_code == 200
+
+    assert [d["name"] for d in response_one.json()] == ["Computer Science"]
+    assert [d["name"] for d in response_two.json()] == ["Mathematics"]

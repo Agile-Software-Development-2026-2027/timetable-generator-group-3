@@ -4,7 +4,7 @@ from app.models import ScheduleSession
 
 
 def test_publication_status_tracks_draft_changes(session, course, auth_client):
-    director = auth_client("director")
+    director = auth_client("director", degree_ids=[course.degree_id])
     degree_id = course.degree_id
 
     status_url = f"/timetable/publication?degree_id={degree_id}"

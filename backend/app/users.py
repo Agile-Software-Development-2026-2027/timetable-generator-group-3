@@ -1,4 +1,4 @@
-"""Director-only management of accounts and their teacher/student link (KAN-69)."""
+"""Director-only management of accounts and degree assignments."""
 
 import re
 import uuid
@@ -11,10 +11,10 @@ from sqlalchemy import delete, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, selectinload
 
-from app.auth import CurrentUser, Role, require_director
+from app.auth import CurrentUser, Role, require_director, require_role
 from app.config import Settings, get_settings
 from app.database import get_session
-from app.models import AppUser, Student, Teacher, TimetablePublication
+from app.models import AppUser, Degree, Student, Teacher, TimetablePublication
 from app.supabase_admin import AdminError, AuthAccount, SupabaseAdmin, get_supabase_admin
 
 router = APIRouter(prefix="/users", tags=["users"])
@@ -55,9 +55,17 @@ class UserView(BaseModel):
     teacher_id: int | None
     student_id: int | None
     linked_name: str | None
-    # "invited" until the user accepts the invite and sets a password.
     status: Literal["invited", "active", "deactivated"] | None
     created_at: datetime | None
+
+
+class DegreeAssignment(BaseModel):
+    degree_ids: list[int]
+
+
+class DegreeAssignmentView(BaseModel):
+    user_id: uuid.UUID
+    degree_ids: list[int]
 
 
 def linked_name(user: AppUser) -> str | None:
@@ -163,8 +171,6 @@ def invite_user(
         session.commit()
     except IntegrityError as error:
         session.rollback()
-        # Another request linked the same record (or reused the account) in the
-        # meantime: undo the invite so no account is left without a role.
         try:
             admin.delete_user(account.id)
         except AdminError:
@@ -209,15 +215,52 @@ def deactivate_user(user_id: uuid.UUID, session: Database, director: Director, a
     if session.scalar(select(TimetablePublication.degree_id).where(TimetablePublication.published_by == user.id)):
         raise HTTPException(409, "This director published a timetable, so the account cannot be removed.")
 
-    # Remove the role first, without committing, so a database problem stops here
-    # before Supabase bans anyone. A plain DELETE lets the database's ON DELETE
-    # rules clean up linked rows instead of loading every relationship.
     session.execute(delete(AppUser).where(AppUser.id == user.id))
     try:
         admin.ban_user(user.id)
     except AdminError as error:
-        # Already gone from Supabase: removing the role is all that is left to do.
         if error.status_code != 404:
             session.rollback()
             raise admin_error(error) from error
     session.commit()
+
+
+@router.put("/{user_id}/degrees", response_model=DegreeAssignmentView)
+def assign_degrees(
+    user_id: uuid.UUID,
+    data: DegreeAssignment,
+    session: Database,
+    current_user: Annotated[CurrentUser, Depends(require_role("director"))],
+) -> DegreeAssignmentView:
+    """KAN-60: share or withdraw the degrees the signed-in director manages.
+
+    A director cannot grant a degree they do not manage, so nobody can widen
+    their own access, and degrees outside their scope are left untouched.
+    """
+    user = session.get(AppUser, user_id)
+
+    if user is None:
+        raise HTTPException(404, "User not found.")
+
+    if user.role != "director":
+        raise HTTPException(400, "Degrees can only be assigned to directors.")
+
+    degrees = session.scalars(
+        select(Degree).where(Degree.id.in_(data.degree_ids))
+    ).all()
+
+    if len(degrees) != len(set(data.degree_ids)):
+        raise HTTPException(404, "One or more degrees were not found.")
+
+    managed = set(current_user.degree_ids)
+    if any(degree.id not in managed for degree in degrees):
+        raise HTTPException(403, "You can only assign degrees you manage.")
+
+    outside_scope = [degree for degree in user.degrees if degree.id not in managed]
+    user.degrees = outside_scope + list(degrees)
+    session.commit()
+
+    return DegreeAssignmentView(
+        user_id=user.id,
+        degree_ids=[degree.id for degree in user.degrees],
+    )

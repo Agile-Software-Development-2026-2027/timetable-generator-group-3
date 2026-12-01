@@ -64,9 +64,9 @@ class Degree(Base):
         order_by="Year.number",
     )
     directors: Mapped[list["AppUser"]] = relationship(
-    secondary=director_degree,
-    back_populates="degrees",
-)
+        secondary=director_degree,
+        back_populates="degrees",
+    )
 
     __table_args__ = (
         CheckConstraint("length(trim(name)) > 0", name="ck_degree_name_not_empty"),
@@ -145,6 +145,10 @@ class Course(Base):
         Boolean, nullable=False, default=False, server_default="0"
     )
     requires_projector: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False, server_default="0"
+    )
+    # KAN-65: practical courses that may only use rooms with computers.
+    requires_computers: Mapped[bool] = mapped_column(
         Boolean, nullable=False, default=False, server_default="0"
     )
 
@@ -365,9 +369,9 @@ class AppUser(Base):
     )
 
     degrees: Mapped[list["Degree"]] = relationship(
-    secondary=director_degree,
-    back_populates="directors",
-)
+        secondary=director_degree,
+        back_populates="directors",
+    )
 
     # KAN-69: the teacher or student record this account belongs to. Deleting
     # that record also deletes this row, so the login loses its role.

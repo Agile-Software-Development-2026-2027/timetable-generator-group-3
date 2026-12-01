@@ -7,10 +7,19 @@ import pytest
 from app.engine.engine import Assignment, Solution
 from app.engine.facts import Problem, session_lengths
 from app.engine.validation import InvalidScheduleError, validate_solution
-from app.models import Room, SlotConfig
+from app.models import AppUser, Degree, Room, SlotConfig
 from tests.test_courses import course_payload
 
 pytestmark = pytest.mark.usefixtures("legacy_director_client")
+
+
+@pytest.fixture()
+def course(course, session, legacy_director_client):
+    """KAN-60: the signed-in director manages the course's degree."""
+    director = session.get(AppUser, legacy_director_client.user_id)
+    director.degrees.append(session.get(Degree, course.degree_id))
+    session.commit()
+    return course
 
 
 @pytest.mark.parametrize(
@@ -72,8 +81,8 @@ def test_generation_saves_a_three_and_a_two_hour_session_on_different_days(
 
 def _problem():
     course = SimpleNamespace(id=1, semester_id=1, weekly_hours=5, enrolled_students=10,
-                             requires_lab=False, requires_projector=False, teachers=[])
-    room = SimpleNamespace(id=1, capacity=100, is_lab=False, has_projector=False)
+                             requires_lab=False, requires_projector=False, requires_computers=False, teachers=[])
+    room = SimpleNamespace(id=1, capacity=100, is_lab=False, has_projector=False, has_computers=False)
     slots = {(d, s): (time(9 + s), time(10 + s)) for d in range(2) for s in range(4)}
     return Problem(courses=[course], rooms=[room], slots=slots, facts="",
                    group_capacity={1: 8}, session_parts={1: [3, 2]})

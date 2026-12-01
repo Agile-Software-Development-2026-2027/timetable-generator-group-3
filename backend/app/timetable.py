@@ -6,12 +6,24 @@ from pydantic import BaseModel, Field, model_validator
 from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session, contains_eager, joinedload
 
-from app.auth import CurrentUser, get_current_user, require_director
+from app.auth import (
+    CurrentUser,
+    get_current_user,
+    require_degree_access,
+    require_director,
+    require_role,
+)
 from app.database import get_session
 from app.engine.facts import build_problem, lock_timetable_rooms
 from app.engine.validation import validate_manual_session
-from app.models import Course, Degree, PublishedSession, Room, ScheduleSession, course_teacher
-
+from app.models import (
+    Course,
+    Degree,
+    PublishedSession,
+    Room,
+    ScheduleSession,
+    course_teacher,
+)
 
 router = APIRouter(tags=["timetable"])
 Database = Annotated[Session, Depends(get_session)]
@@ -96,8 +108,8 @@ def visible_session_model(user: CurrentUser, version: str | None):
 @router.get("/timetable/sessions", response_model=list[SessionView])
 def list_sessions(
     session: Database,
-    response: Response,
     user: Annotated[CurrentUser, Depends(get_current_user)],
+    response: Response,
     degree_id: int | None = None,
     year_id: int | None = None,
     semester_id: int | None = None,
@@ -110,6 +122,11 @@ def list_sessions(
 ) -> list[SessionView]:
     model = visible_session_model(user, version)
     filters = []
+    # KAN-60: a director only sees the degrees they manage.
+    if user.role == "director":
+        filters.append(Course.degree_id.in_(user.degree_ids))
+        if degree_id is not None and session.get(Degree, degree_id) is not None:
+            require_degree_access(degree_id, user)
     if degree_id is not None:
         filters.append(Course.degree_id == degree_id)
         if model is PublishedSession:
@@ -195,7 +212,18 @@ def save_session(
 
 
 @router.post("/timetable/sessions", response_model=SessionView, status_code=200)
-def create_session(data: SessionInput, session: Database, _director: Director) -> SessionView:
+def create_session(
+    data: SessionInput,
+    session: Database,
+    user: Annotated[CurrentUser, Depends(require_role("director"))],
+) -> SessionView:
+    course = session.get(Course, data.course_id)
+
+    if course is None:
+        raise HTTPException(404, "Course not found.")
+
+    require_degree_access(course.degree_id, user)
+
     lock_timetable_rooms(session)
     record = save_session(ScheduleSession(), data, session)
     session.add(record)
@@ -208,13 +236,22 @@ def update_session(
     session_id: int,
     data: SessionInput,
     session: Database,
-    _director: Director,
+    user: Annotated[CurrentUser, Depends(require_role("director"))],
 ) -> SessionView:
     lock_timetable_rooms(session)
     record = session.get(ScheduleSession, session_id)
 
     if record is None:
         raise HTTPException(404, "Timetable session not found.")
+
+    current_course = session.get(Course, record.course_id)
+    require_degree_access(current_course.degree_id, user)
+
+    new_course = session.get(Course, data.course_id)
+    if new_course is None:
+        raise HTTPException(404, "Course not found.")
+
+    require_degree_access(new_course.degree_id, user)
 
     save_session(record, data, session)
     session.commit()
@@ -226,12 +263,13 @@ def update_session(
 def clear_sessions(
     session: Database,
     degree_id: Annotated[int, Query(gt=0)],
-    _director: Director,
+    user: Annotated[CurrentUser, Depends(require_role("director"))],
 ) -> None:
     # degree_id is required so a bare DELETE can never wipe every timetable.
     if session.get(Degree, degree_id) is None:
         raise HTTPException(404, "Degree not found.")
 
+    require_degree_access(degree_id, user)
     session.execute(
         delete(ScheduleSession).where(
             ScheduleSession.course_id.in_(
@@ -243,11 +281,18 @@ def clear_sessions(
 
 
 @router.delete("/timetable/sessions/{session_id}", status_code=204)
-def delete_session(session_id: int, session: Database, _director: Director) -> None:
+def delete_session(
+    session_id: int,
+    session: Database,
+    user: Annotated[CurrentUser, Depends(require_role("director"))],
+) -> None:
     record = session.get(ScheduleSession, session_id)
 
     if record is None:
         raise HTTPException(404, "Timetable session not found.")
+
+    course = session.get(Course, record.course_id)
+    require_degree_access(course.degree_id, user)
 
     session.delete(record)
     session.commit()

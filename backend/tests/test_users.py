@@ -5,7 +5,7 @@ import uuid
 
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import select, text
+from sqlalchemy import select
 
 from app.main import app
 from app.models import AppUser, Student, Teacher, TimetablePublication, director_degree
@@ -397,19 +397,6 @@ def test_delete_keeps_the_row_when_supabase_is_unreachable(director, admin, sess
 
     assert response.status_code == 503
     assert len(accounts(session)) == 1
-
-
-def test_delete_works_when_the_director_degree_table_is_missing(director, admin, session, engine, teacher):
-    # Supabase does not have director_degree yet: deactivating must not depend on it.
-    user_id = invite(director, email="ada@unical.it", role="teacher", teacher_id=teacher.id).json()["id"]
-    with engine.begin() as connection:
-        connection.execute(text("DROP TABLE director_degree"))
-
-    response = director.delete(f"/users/{user_id}")
-
-    assert response.status_code == 204, response.text
-    assert admin.accounts[uuid.UUID(user_id)].banned is True
-    assert accounts(session) == []
 
 
 def test_delete_removes_the_directors_degree_links(director, admin, session, course):

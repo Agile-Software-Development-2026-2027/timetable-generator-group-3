@@ -8,6 +8,7 @@ const WARNING_LABELS = {
   room_capacity: "Room capacity",
   missing_lab: "Laboratory requirement",
   missing_projector: "Projector requirement",
+  missing_computers: "Computer requirement",
   room_suitability: "Room suitability",
   semester_capacity: "Semester capacity",
   teacher_unavailable: "Teacher availability",

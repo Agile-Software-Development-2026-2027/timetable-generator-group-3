@@ -1,25 +1,16 @@
 from datetime import time
 
-from app.models import ScheduleSession, Teacher
+from app.models import ScheduleSession
 
 
 def test_roles_see_correct_timetable_versions(session, course, auth_client):
     degree = course.degree_id
     url = f"/timetable/sessions?degree_id={degree}"
 
-    director = auth_client("director")
-
-    teacher_record = Teacher(
-        name="Test Teacher",
-        identifier="test-teacher",
-    )
-    course.teachers.append(teacher_record)
-    session.add(teacher_record)
-    session.commit()
-    
-    teacher = auth_client("teacher", teacher=teacher_record)
+    director = auth_client("director", degree_ids=[course.degree_id])
+    teacher = auth_client("teacher")
     student = auth_client("student")
-    
+
     draft = ScheduleSession(
         course_id=course.id,
         weekday=0,

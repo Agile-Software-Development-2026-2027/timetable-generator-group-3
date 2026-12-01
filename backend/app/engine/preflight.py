@@ -54,6 +54,9 @@ def _course_warnings(problem: Problem) -> list[PreflightWarning]:
         has_projector = not course.requires_projector or any(
             room.has_projector for room in problem.rooms
         )
+        has_computers = not course.requires_computers or any(
+            room.has_computers for room in problem.rooms
+        )
 
         if not has_capacity:
             add(
@@ -71,11 +74,14 @@ def _course_warnings(problem: Problem) -> list[PreflightWarning]:
                 "No projector-equipped room is configured.",
             )
 
+        if not has_computers:
+            add("missing_computers", "No room with computers is configured.")
 
-        if has_capacity and has_lab and has_projector and not any(
+        if has_capacity and has_lab and has_projector and has_computers and not any(
             room.capacity >= course.enrolled_students
             and (not course.requires_lab or room.is_lab)
             and (not course.requires_projector or room.has_projector)
+            and (not course.requires_computers or room.has_computers)
             for room in problem.rooms
         ):
             add(

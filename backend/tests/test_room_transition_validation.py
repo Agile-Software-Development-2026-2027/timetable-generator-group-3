@@ -17,7 +17,7 @@ def make_course(course_id, semester_id=1, weekly_hours=1):
         weekly_hours=weekly_hours,
         enrolled_students=20,
         requires_lab=False,
-        requires_projector=False,
+        requires_projector=False, requires_computers=False,
         teachers=[],
     )
 
@@ -28,7 +28,7 @@ def make_room(room_id):
         code=f"R{room_id}",
         capacity=100,
         is_lab=False,
-        has_projector=False,
+        has_projector=False, has_computers=False,
     )
 
 

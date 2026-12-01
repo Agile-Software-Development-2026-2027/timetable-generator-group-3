@@ -4,6 +4,7 @@ from datetime import time
 import pytest
 
 from app.models import Room, SlotConfig
+from tests.conftest import manage_degrees
 
 pytestmark = pytest.mark.usefixtures("legacy_director_client")
 
@@ -64,6 +65,7 @@ def test_generation_never_places_a_session_in_or_across_the_lunch_break(
     ])
     course.session_duration_minutes = 120
     session.commit()
+    manage_degrees(session, client, course.degree_id)
 
     result = client.post("/timetable/generate", json={
         "degree_id": course.degree_id, "semester_id": course.semester_id,

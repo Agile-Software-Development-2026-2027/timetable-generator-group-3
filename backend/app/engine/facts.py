@@ -319,6 +319,8 @@ def build_problem(
             lines.append(f"requires_lab({c.id}).")
         if c.requires_projector:
             lines.append(f"requires_projector({c.id}).")
+        if c.requires_computers:
+            lines.append(f"requires_computers({c.id}).")
         for teacher in c.teachers:
             lines.append(f"teaches({teacher.id},{c.id}).")
     for r in rooms:
@@ -327,6 +329,8 @@ def build_problem(
             lines.append(f"is_lab({r.id}).")
         if r.has_projector:
             lines.append(f"has_projector({r.id}).")
+        if r.has_computers:
+            lines.append(f"has_computers({r.id}).")
     for day, index in slots:
         lines.append(f"slot({day},{index}).")
     # fits(B,D,S): a session of B blocks can start at (D,S) without running past

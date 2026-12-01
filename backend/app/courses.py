@@ -6,8 +6,12 @@ from pydantic import BaseModel, Field, field_validator
 from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session, joinedload
 
-from app.auth import get_current_user, require_director
-
+from app.auth import (
+    CurrentUser,
+    get_current_user,
+    require_degree_access,
+    require_role,
+)
 from app.database import get_session
 from app.models import Course, Degree, Year, Semester, ScheduleSession
 from app.slot_config import get_block_minutes
@@ -34,6 +38,7 @@ class CourseInput(BaseModel):
     enrolled_students: int = Field(gt=0)
     requires_lab: bool = False
     requires_projector: bool = False
+    requires_computers: bool = False
 
     @field_validator("name", mode="before")
     @classmethod
@@ -70,6 +75,7 @@ class CourseView(BaseModel):
     enrolled_students: int
     requires_lab: bool
     requires_projector: bool
+    requires_computers: bool
 
 
 def load_course(course_id: int, session: Session) -> Course:
@@ -108,6 +114,7 @@ def course_view(course: Course) -> CourseView:
         enrolled_students=course.enrolled_students,
         requires_lab=course.requires_lab,
         requires_projector=course.requires_projector,
+        requires_computers=course.requires_computers,
     )
 
 
@@ -164,18 +171,14 @@ def ensure_unique_name(
         )
 
 
-@router.get(
-    "",
-    response_model=list[CourseView],
-    dependencies=[Depends(get_current_user)],
-)
+@router.get("", response_model=list[CourseView])
 def list_courses(
     session: Database,
+    user: Annotated[CurrentUser, Depends(get_current_user)],
     degree_id: int | None = None,
     year_id: int | None = None,
     semester_id: int | None = None,
 ) -> list[CourseView]:
-
     query = (
         select(Course)
         .join(Course.semester)
@@ -189,6 +192,10 @@ def list_courses(
         .order_by(Course.name)
     )
 
+    if user.role == "director":
+        query = query.where(Course.degree_id.in_(user.degree_ids))
+        if degree_id is not None:
+            require_degree_access(degree_id, user)
     if degree_id is not None:
         query = query.where(Course.degree_id == degree_id)
 
@@ -201,14 +208,13 @@ def list_courses(
     return [course_view(course) for course in session.scalars(query)]
 
 
-@router.post(
-    "",
-    response_model=CourseView,
-    status_code=201,
-    dependencies=[Depends(require_director)],
-)
-def create_course(data: CourseInput, session: Database) -> CourseView:
-
+@router.post("", response_model=CourseView, status_code=201)
+def create_course(
+    data: CourseInput,
+    session: Database,
+    user: Annotated[CurrentUser, Depends(require_role("director"))],
+) -> CourseView:
+    require_degree_access(data.degree_id, user)
     validate_academic_structure(data, session)
     validate_duration_against_grid(data, session)
 
@@ -222,28 +228,26 @@ def create_course(data: CourseInput, session: Database) -> CourseView:
     return course_view(load_course(course.id, session))
 
 
-@router.get(
-    "/{course_id}",
-    response_model=CourseView,
-    dependencies=[Depends(get_current_user)],
-)
-def get_course(course_id: int, session: Database) -> CourseView:
+@router.get("/{course_id}", response_model=CourseView)
+def get_course(
+    course_id: int,
+    session: Database,
+    user: Annotated[CurrentUser, Depends(get_current_user)],
+) -> CourseView:
+    course = load_course(course_id, session)
+    require_degree_access(course.degree_id, user)
+    return course_view(course)
 
-    return course_view(load_course(course_id, session))
-
-
-@router.put(
-    "/{course_id}",
-    response_model=CourseView,
-    dependencies=[Depends(require_director)],
-)
+@router.put("/{course_id}", response_model=CourseView)
 def update_course(
     course_id: int,
     data: CourseInput,
     session: Database,
+    user: Annotated[CurrentUser, Depends(require_role("director"))],
 ) -> CourseView:
-
     course = load_course(course_id, session)
+    require_degree_access(course.degree_id, user)
+    require_degree_access(data.degree_id, user)
 
     validate_academic_structure(data, session)
     validate_duration_against_grid(data, session)
@@ -263,18 +267,15 @@ def update_course(
     return course_view(load_course(course_id, session))
 
 
-@router.delete(
-    "/{course_id}",
-    status_code=204,
-    dependencies=[Depends(require_director)],
-)
+@router.delete("/{course_id}", status_code=204)
 def delete_course(
     course_id: int,
     session: Database,
+    user: Annotated[CurrentUser, Depends(require_role("director"))],
     force: bool = False,
 ) -> None:
-
     course = load_course(course_id, session)
+    require_degree_access(course.degree_id, user)
 
     scheduled = session.scalar(
         select(func.count(ScheduleSession.id)).where(

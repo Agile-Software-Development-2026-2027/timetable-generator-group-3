@@ -3,6 +3,7 @@ from datetime import time
 import pytest
 
 from app.models import (
+    AppUser,
     Course,
     Degree,
     Room,
@@ -13,13 +14,6 @@ from app.models import (
     TeacherPreferences,
     Year,
 )
-
-
-@pytest.fixture()
-def director_client(auth_client):
-    """KAN-70: writes need a signed-in director."""
-    return auth_client("director")
-
 
 def session_payload(course_id, **overrides):
     return {
@@ -32,8 +26,17 @@ def session_payload(course_id, **overrides):
     }
 
 
-def test_list_courses(director_client, course):
-    response = director_client.get("/courses")
+@pytest.fixture()
+def director_timetable_client(director_client, session, course):
+    """KAN-60: a director who manages the degree of the `course` fixture."""
+    director = session.get(AppUser, director_client.user_id)
+    director.degrees.append(session.get(Degree, course.degree_id))
+    session.commit()
+    return director_client
+
+
+def test_list_courses(director_timetable_client, course):
+    response = director_timetable_client.get("/courses")
 
     assert response.status_code == 200
 
@@ -48,18 +51,18 @@ def test_list_courses(director_client, course):
     assert listed_course["enrolled_students"] == 80
 
 
-def test_create_list_update_and_delete_session(director_client, course):
-    room = director_client.post("/rooms", json={"code": "MT1", "capacity": 110}).json()
+def test_create_list_update_and_delete_session(director_timetable_client, course):
+    room = director_timetable_client.post("/rooms", json={"code": "MT1", "capacity": 110}).json()
 
-    created = director_client.post(
+    created = director_timetable_client.post(
         "/timetable/sessions",
         json=session_payload(course.id, room_id=room["id"]),
     )
     assert created.status_code == 200
     session_id = created.json()["id"]
-    assert director_client.get("/timetable/sessions").json() == [created.json()]
+    assert director_timetable_client.get("/timetable/sessions").json() == [created.json()]
 
-    updated = director_client.put(
+    updated = director_timetable_client.put(
         f"/timetable/sessions/{session_id}",
         json=session_payload(course.id, room_id=room["id"], weekday=4),
     )
@@ -67,12 +70,12 @@ def test_create_list_update_and_delete_session(director_client, course):
     assert updated.json()["room_id"] == room["id"]
     assert updated.json()["weekday"] == 4
 
-    assert director_client.delete(f"/timetable/sessions/{session_id}").status_code == 204
-    assert director_client.get("/timetable/sessions").json() == []
+    assert director_timetable_client.delete(f"/timetable/sessions/{session_id}").status_code == 204
+    assert director_timetable_client.get("/timetable/sessions").json() == []
 
 
-def test_session_end_must_follow_start(director_client, course):
-    response = director_client.post(
+def test_session_end_must_follow_start(director_timetable_client, course):
+    response = director_timetable_client.post(
         "/timetable/sessions",
         json=session_payload(course.id, start_time="11:00", end_time="09:00"),
     )
@@ -80,24 +83,24 @@ def test_session_end_must_follow_start(director_client, course):
     assert response.status_code == 422
 
 
-def test_session_requires_existing_course(director_client):
-    response = director_client.post("/timetable/sessions", json=session_payload(999))
+def test_session_requires_existing_course(director_timetable_client):
+    response = director_timetable_client.post("/timetable/sessions", json=session_payload(999))
 
     assert response.status_code == 404
     assert response.json()["detail"] == "Course not found."
 
 
-def test_missing_session_returns_404(director_client, course):
-    response = director_client.put("/timetable/sessions/999", json=session_payload(course.id))
+def test_missing_session_returns_404(director_timetable_client, course):
+    response = director_timetable_client.put("/timetable/sessions/999", json=session_payload(course.id))
 
     assert response.status_code == 404
-    assert director_client.delete("/timetable/sessions/999").status_code == 404
+    assert director_timetable_client.delete("/timetable/sessions/999").status_code == 404
 
-def test_session_exposes_teacher_ids(director_client, course):
+def test_session_exposes_teacher_ids(director_timetable_client, course):
     teachers = []
 
     for identifier in ("KAN21-T1", "KAN21-T2"):
-        response = director_client.post(
+        response = director_timetable_client.post(
             "/teachers",
             json={
                 "name": "Same Teacher Name",
@@ -109,11 +112,11 @@ def test_session_exposes_teacher_ids(director_client, course):
         assert response.status_code == 201
         teachers.append(response.json()["id"])
 
-    room = director_client.post(
+    room = director_timetable_client.post(
         "/rooms", json={"code": "KAN61-ROOM", "capacity": 110}
     ).json()
 
-    created = director_client.post(
+    created = director_timetable_client.post(
         "/timetable/sessions",
         json=session_payload(course.id, room_id=room["id"]),
     )
@@ -121,7 +124,7 @@ def test_session_exposes_teacher_ids(director_client, course):
     assert created.status_code == 200
     assert created.json()["teacher_ids"] == sorted(teachers)
 
-    response = director_client.get("/timetable/sessions")
+    response = director_timetable_client.get("/timetable/sessions")
 
     assert response.status_code == 200
 
@@ -137,19 +140,19 @@ def test_session_exposes_teacher_ids(director_client, course):
     ]
 
 
-def test_session_without_teachers_returns_empty_teacher_ids(director_client, course):
-    response = director_client.put(
+def test_session_without_teachers_returns_empty_teacher_ids(director_timetable_client, course):
+    response = director_timetable_client.put(
         f"/courses/{course.id}/teachers",
         json={"teacher_ids": []},
     )
 
     assert response.status_code == 200
 
-    room = director_client.post(
+    room = director_timetable_client.post(
         "/rooms", json={"code": "KAN61-ROOM", "capacity": 110}
     ).json()
 
-    created = director_client.post(
+    created = director_timetable_client.post(
         "/timetable/sessions",
         json=session_payload(course.id, room_id=room["id"]),
     )
@@ -238,6 +241,7 @@ def add_conflicting_course(session, course, same_group=False):
         ("capacity", "capacity"),
         ("lab", "laboratory"),
         ("projector", "projector"),
+        ("computers", "requires computers"),
         ("room_overlap", "already used"),
         ("teacher_overlap", "already teaching"),
         ("group_overlap", "student group"),
@@ -251,7 +255,7 @@ def add_conflicting_course(session, course, same_group=False):
     ],
 )
 def test_manual_session_rejects_hard_constraint(
-    director_client,
+    director_timetable_client,
     session,
     manual_session_context,
     method,
@@ -287,6 +291,10 @@ def test_manual_session_rejects_hard_constraint(
     elif constraint == "projector":
         course.requires_projector = True
         room.has_projector = False
+
+    elif constraint == "computers":
+        course.requires_computers = True
+        room.has_computers = False
 
     elif constraint == "missing_room":
         payload["room_id"] = None
@@ -351,14 +359,14 @@ def test_manual_session_rejects_hard_constraint(
 
     session.commit()
 
-    before = director_client.get("/timetable/sessions").json()
+    before = director_timetable_client.get("/timetable/sessions").json()
 
     if method == "POST":
-        response = director_client.post(
+        response = director_timetable_client.post(
             "/timetable/sessions", json=payload
         )
     else:
-        response = director_client.put(
+        response = director_timetable_client.put(
             f"/timetable/sessions/{original_id}",
             json=payload,
         )
@@ -377,17 +385,17 @@ def test_manual_session_rejects_hard_constraint(
 
     # A rejected creation must not insert a row.
     # A rejected update must preserve the original row.
-    assert director_client.get("/timetable/sessions").json() == before
+    assert director_timetable_client.get("/timetable/sessions").json() == before
 
 
 def test_manual_session_valid_creation_and_move(
-    director_client, manual_session_context
+    director_timetable_client, manual_session_context
 ):
     course, room, other_room, teacher = manual_session_context
 
     payload = manual_payload(course, room)
 
-    created = director_client.post(
+    created = director_timetable_client.post(
         "/timetable/sessions", json=payload
     )
 
@@ -396,7 +404,7 @@ def test_manual_session_valid_creation_and_move(
     session_id = created.json()["id"]
 
     # Saving the same session must not conflict with itself.
-    unchanged = director_client.put(
+    unchanged = director_timetable_client.put(
         f"/timetable/sessions/{session_id}",
         json=payload,
     )
@@ -410,7 +418,7 @@ def test_manual_session_valid_creation_and_move(
         end_time="12:00:00",
     )
 
-    moved = director_client.put(
+    moved = director_timetable_client.put(
         f"/timetable/sessions/{session_id}",
         json=payload,
     )
@@ -421,17 +429,17 @@ def test_manual_session_valid_creation_and_move(
     assert moved.json()["room_id"] == other_room.id
     assert moved.json()["start_time"] == "11:00:00"
 
-    assert director_client.get("/timetable/sessions").json() == [moved.json()]
+    assert director_timetable_client.get("/timetable/sessions").json() == [moved.json()]
 
 
 
 @pytest.mark.parametrize("method", ["POST", "PUT"])
 def test_manual_session_rejects_lunch_break(
-    director_client, manual_session_context, method
+    director_timetable_client, manual_session_context, method
 ):
     course, room, _, _ = manual_session_context
 
-    configured = director_client.put(
+    configured = director_timetable_client.put(
         "/slot-config",
         json={
             "working_days": [0, 1, 2, 3, 4],
@@ -447,13 +455,13 @@ def test_manual_session_rejects_lunch_break(
     payload = manual_payload(course, room)
 
     if method == "PUT":
-        created = director_client.post(
+        created = director_timetable_client.post(
             "/timetable/sessions", json=payload
         )
         assert created.status_code == 200, created.text
         session_id = created.json()["id"]
 
-    before = director_client.get("/timetable/sessions").json()
+    before = director_timetable_client.get("/timetable/sessions").json()
 
     payload.update(
         start_time="11:30:00",
@@ -461,11 +469,11 @@ def test_manual_session_rejects_lunch_break(
     )
 
     if method == "POST":
-        response = director_client.post(
+        response = director_timetable_client.post(
             "/timetable/sessions", json=payload
         )
     else:
-        response = director_client.put(
+        response = director_timetable_client.put(
             f"/timetable/sessions/{session_id}",
             json=payload,
         )
@@ -475,11 +483,11 @@ def test_manual_session_rejects_lunch_break(
         "break" in conflict.lower()
         for conflict in response.json()["detail"]
     )
-    assert director_client.get("/timetable/sessions").json() == before
+    assert director_timetable_client.get("/timetable/sessions").json() == before
 
 
 def test_manual_session_returns_multiple_conflicts(
-    director_client, session, manual_session_context
+    director_timetable_client, session, manual_session_context
 ):
     course, room, _, teacher = manual_session_context
 
@@ -501,7 +509,7 @@ def test_manual_session_returns_multiple_conflicts(
     )
     session.commit()
 
-    response = director_client.post(
+    response = director_timetable_client.post(
         "/timetable/sessions",
         json=manual_payload(course, room),
     )
@@ -522,15 +530,15 @@ def test_manual_session_returns_multiple_conflicts(
         ), conflicts
 
     assert len(conflicts) == len(set(conflicts))
-    assert director_client.get("/timetable/sessions").json() == []
+    assert director_timetable_client.get("/timetable/sessions").json() == []
 
 
 def test_manual_session_allows_valid_room_transition(
-    director_client, manual_session_context
+    director_timetable_client, manual_session_context
 ):
     course, room, other_room, _ = manual_session_context
 
-    first = director_client.post(
+    first = director_timetable_client.post(
         "/timetable/sessions",
         json=manual_payload(course, room),
     )
@@ -542,26 +550,26 @@ def test_manual_session_allows_valid_room_transition(
         end_time="11:30:00",
     )
 
-    second = director_client.post(
+    second = director_timetable_client.post(
         "/timetable/sessions", json=payload
     )
 
     assert second.status_code == 200, second.text
-    assert len(director_client.get("/timetable/sessions").json()) == 2
+    assert len(director_timetable_client.get("/timetable/sessions").json()) == 2
 
 
 def test_manual_session_rejects_same_course_overlap(
-    director_client, manual_session_context
+    director_timetable_client, manual_session_context
 ):
     course, room, other_room, _ = manual_session_context
 
-    first = director_client.post(
+    first = director_timetable_client.post(
         "/timetable/sessions",
         json=manual_payload(course, room),
     )
     assert first.status_code == 200, first.text
 
-    response = director_client.post(
+    response = director_timetable_client.post(
         "/timetable/sessions",
         json=manual_payload(course, other_room),
     )
@@ -573,19 +581,19 @@ def test_manual_session_rejects_same_course_overlap(
         for conflict in response.json()["detail"]
     )
 
-    assert director_client.get("/timetable/sessions").json() == [
+    assert director_timetable_client.get("/timetable/sessions").json() == [
         first.json()
     ]
 
 
 def test_manual_move_preserves_published_snapshot(
-    director_client, manual_session_context
+    director_timetable_client, manual_session_context
 ):
     course, room, other_room, _ = manual_session_context
 
     payload = manual_payload(course, room)
 
-    created = director_client.post(
+    created = director_timetable_client.post(
         "/timetable/sessions", json=payload
     )
     assert created.status_code == 200, created.text
@@ -593,7 +601,7 @@ def test_manual_move_preserves_published_snapshot(
     session_id = created.json()["id"]
     degree_id = course.degree_id
 
-    published = director_client.post(
+    published = director_timetable_client.post(
         f"/timetable/publish?degree_id={degree_id}"
     )
     assert published.status_code == 200, published.text
@@ -603,7 +611,7 @@ def test_manual_move_preserves_published_snapshot(
         "&version=published"
     )
 
-    snapshot = director_client.get(published_path).json()
+    snapshot = director_timetable_client.get(published_path).json()
     assert len(snapshot) == 1
 
     payload.update(
@@ -613,7 +621,7 @@ def test_manual_move_preserves_published_snapshot(
         end_time="12:00:00",
     )
 
-    moved = director_client.put(
+    moved = director_timetable_client.put(
         f"/timetable/sessions/{session_id}",
         json=payload,
     )
@@ -623,16 +631,16 @@ def test_manual_move_preserves_published_snapshot(
     assert moved.json()["room_id"] == other_room.id
 
     # Manual edits must change only the draft timetable.
-    assert director_client.get(published_path).json() == snapshot
+    assert director_timetable_client.get(published_path).json() == snapshot
 
-    draft = director_client.get(
+    draft = director_timetable_client.get(
         f"/timetable/sessions?degree_id={degree_id}"
         "&version=draft"
     ).json()
 
     assert draft == [moved.json()]
 
-    publication = director_client.get(
+    publication = director_timetable_client.get(
         f"/timetable/publication?degree_id={degree_id}"
     )
 
@@ -640,6 +648,7 @@ def test_manual_move_preserves_published_snapshot(
     assert publication.json()["has_unpublished_changes"] is True
 
 
+# KAN-70: only directors write the timetable.
 @pytest.mark.parametrize("role", ["teacher", "student"])
 def test_only_directors_can_write_timetable(auth_client, course, role):
     api = auth_client(role)

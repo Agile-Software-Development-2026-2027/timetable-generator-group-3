@@ -21,6 +21,7 @@ from app.models import (
     TeacherPreferences,
     Year,
 )
+from tests.conftest import manage_degrees
 
 
 @pytest.fixture()
@@ -784,6 +785,7 @@ def test_generation_endpoint_reports_workload_conflict(
     config.working_days = "[0]"
 
     configure(session, teacher, max_hours_per_day=1)
+    manage_degrees(session, legacy_director_client, course.degree_id)
 
     response = client.post(
         "/timetable/generate",

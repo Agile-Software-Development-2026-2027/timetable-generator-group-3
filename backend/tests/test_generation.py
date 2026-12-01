@@ -94,11 +94,11 @@ def test_over_capacity_lab_returns_partial_and_saves_only_valid_sessions(
 def test_unscheduled_reason_identifies_teacher_and_grid_constraints():
     teacher = SimpleNamespace(id=2, name="Carlo Adornetto")
     room = SimpleNamespace(
-        id=1, code="LECTURE", capacity=100, is_lab=False, has_projector=False,
+        id=1, code="LECTURE", capacity=100, is_lab=False, has_projector=False, has_computers=False,
     )
     course = SimpleNamespace(
         id=1, name="Example", semester_id=1, weekly_hours=1,
-        enrolled_students=20, requires_lab=False, requires_projector=False,
+        enrolled_students=20, requires_lab=False, requires_projector=False, requires_computers=False,
         teachers=[teacher],
     )
     problem = Problem(
@@ -324,9 +324,9 @@ def test_grid_capacity_reason_explains_rounded_up_sessions():
     course = SimpleNamespace(
         id=1, name="Virtual Reality", semester_id=1, weekly_hours=3,
         session_duration_minutes=60, enrolled_students=20,
-        requires_lab=False, requires_projector=False, teachers=[],
+        requires_lab=False, requires_projector=False, requires_computers=False, teachers=[],
     )
-    room = SimpleNamespace(id=1, code="MT1", capacity=100, is_lab=False, has_projector=False)
+    room = SimpleNamespace(id=1, code="MT1", capacity=100, is_lab=False, has_projector=False, has_computers=False)
     slots = {(0, 0): (time(8, 30), time(10)), (0, 1): (time(10), time(11, 30))}
     problem = Problem(courses=[course], rooms=[room], slots=slots, facts="",
                       group_capacity={1: 2}, session_blocks={1: 1}, sessions_per_week={1: 3})

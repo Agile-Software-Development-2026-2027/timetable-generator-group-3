@@ -253,7 +253,7 @@ class TestNoSuitableRoomReason:
     def test_reason_no_rooms_at_all(self):
         course = SimpleNamespace(
             id=1, name="Maths", semester_id=1, weekly_hours=1,
-            enrolled_students=30, requires_lab=False, requires_projector=False,
+            enrolled_students=30, requires_lab=False, requires_projector=False, requires_computers=False,
             teachers=[],
         )
         problem = Problem(
@@ -267,12 +267,12 @@ class TestNoSuitableRoomReason:
     def test_reason_capacity_mismatch(self):
         course = SimpleNamespace(
             id=1, name="Maths", semester_id=1, weekly_hours=1,
-            enrolled_students=80, requires_lab=False, requires_projector=False,
+            enrolled_students=80, requires_lab=False, requires_projector=False, requires_computers=False,
             teachers=[],
         )
         rooms = [
             SimpleNamespace(id=1, code="TINY", capacity=10,
-                            is_lab=False, has_projector=False),
+                            is_lab=False, has_projector=False, has_computers=False),
         ]
         problem = self._make_problem(rooms, course)
         reason = unscheduled_course_reason(problem, course, None)
@@ -282,12 +282,12 @@ class TestNoSuitableRoomReason:
     def test_reason_lab_required_no_labs(self):
         course = SimpleNamespace(
             id=1, name="Physics Lab", semester_id=1, weekly_hours=1,
-            enrolled_students=20, requires_lab=True, requires_projector=False,
+            enrolled_students=20, requires_lab=True, requires_projector=False, requires_computers=False,
             teachers=[],
         )
         rooms = [
             SimpleNamespace(id=1, code="LEC", capacity=100,
-                            is_lab=False, has_projector=False),
+                            is_lab=False, has_projector=False, has_computers=False),
         ]
         problem = self._make_problem(rooms, course)
         reason = unscheduled_course_reason(problem, course, None)
@@ -297,12 +297,12 @@ class TestNoSuitableRoomReason:
     def test_reason_lab_required_too_small(self):
         course = SimpleNamespace(
             id=1, name="Physics Lab", semester_id=1, weekly_hours=1,
-            enrolled_students=60, requires_lab=True, requires_projector=False,
+            enrolled_students=60, requires_lab=True, requires_projector=False, requires_computers=False,
             teachers=[],
         )
         rooms = [
             SimpleNamespace(id=1, code="SMALL-LAB", capacity=30,
-                            is_lab=True, has_projector=False),
+                            is_lab=True, has_projector=False, has_computers=False),
         ]
         problem = self._make_problem(rooms, course)
         reason = unscheduled_course_reason(problem, course, None)
@@ -313,12 +313,12 @@ class TestNoSuitableRoomReason:
     def test_reason_projector_required_none_available(self):
         course = SimpleNamespace(
             id=1, name="Multimedia", semester_id=1, weekly_hours=1,
-            enrolled_students=20, requires_lab=False, requires_projector=True,
+            enrolled_students=20, requires_lab=False, requires_projector=True, requires_computers=False,
             teachers=[],
         )
         rooms = [
             SimpleNamespace(id=1, code="PLAIN", capacity=50,
-                            is_lab=False, has_projector=False),
+                            is_lab=False, has_projector=False, has_computers=False),
         ]
         problem = self._make_problem(rooms, course)
         reason = unscheduled_course_reason(problem, course, None)
@@ -330,13 +330,13 @@ class TestNoSuitableRoomReason:
         from app.engine.reasons import _room_constraint_reason
         course = SimpleNamespace(
             id=1, name="Any", semester_id=1, weekly_hours=1,
-            enrolled_students=20, requires_lab=False, requires_projector=False,
+            enrolled_students=20, requires_lab=False, requires_projector=False, requires_computers=False,
             teachers=[],
         )
         # Provide a room that passes all individual checks so we reach the fallback
         rooms = [
             SimpleNamespace(id=1, code="OK", capacity=30,
-                            is_lab=False, has_projector=True),
+                            is_lab=False, has_projector=True, has_computers=False),
         ]
         reason = _room_constraint_reason(course, rooms)
         assert "No suitable room available" in reason

@@ -38,6 +38,7 @@ class CourseInput(BaseModel):
     enrolled_students: int = Field(gt=0)
     requires_lab: bool = False
     requires_projector: bool = False
+    requires_computers: bool = False
 
     @field_validator("name", mode="before")
     @classmethod
@@ -74,6 +75,7 @@ class CourseView(BaseModel):
     enrolled_students: int
     requires_lab: bool
     requires_projector: bool
+    requires_computers: bool
 
 
 def load_course(course_id: int, session: Session) -> Course:
@@ -112,6 +114,7 @@ def course_view(course: Course) -> CourseView:
         enrolled_students=course.enrolled_students,
         requires_lab=course.requires_lab,
         requires_projector=course.requires_projector,
+        requires_computers=course.requires_computers,
     )
 
 

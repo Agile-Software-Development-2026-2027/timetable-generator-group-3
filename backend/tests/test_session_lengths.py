@@ -81,8 +81,8 @@ def test_generation_saves_a_three_and_a_two_hour_session_on_different_days(
 
 def _problem():
     course = SimpleNamespace(id=1, semester_id=1, weekly_hours=5, enrolled_students=10,
-                             requires_lab=False, requires_projector=False, teachers=[])
-    room = SimpleNamespace(id=1, capacity=100, is_lab=False, has_projector=False)
+                             requires_lab=False, requires_projector=False, requires_computers=False, teachers=[])
+    room = SimpleNamespace(id=1, capacity=100, is_lab=False, has_projector=False, has_computers=False)
     slots = {(d, s): (time(9 + s), time(10 + s)) for d in range(2) for s in range(4)}
     return Problem(courses=[course], rooms=[room], slots=slots, facts="",
                    group_capacity={1: 8}, session_parts={1: [3, 2]})

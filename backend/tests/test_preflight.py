@@ -22,7 +22,7 @@ def problem():
         session_duration_minutes=60,
         enrolled_students=30,
         requires_lab=False,
-        requires_projector=False,
+        requires_projector=False, requires_computers=False,
         teachers=[teacher],
     )
 
@@ -31,7 +31,7 @@ def problem():
         code="ROOM-1",
         capacity=50,
         is_lab=False,
-        has_projector=True,
+        has_projector=True, has_computers=False,
     )
 
     slots = {
@@ -148,7 +148,7 @@ def test_combined_room_requirements(problem):
             code="LAB-1",
             capacity=50,
             is_lab=True,
-            has_projector=False,
+            has_projector=False, has_computers=False,
         )
     )
 

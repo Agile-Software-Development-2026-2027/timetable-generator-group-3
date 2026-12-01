@@ -147,6 +147,10 @@ class Course(Base):
     requires_projector: Mapped[bool] = mapped_column(
         Boolean, nullable=False, default=False, server_default="0"
     )
+    # KAN-65: practical courses that may only use rooms with computers.
+    requires_computers: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False, server_default="0"
+    )
 
     semester: Mapped["Semester"] = relationship(back_populates="courses")
     teachers: Mapped[list["Teacher"]] = relationship(

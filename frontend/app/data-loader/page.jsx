@@ -54,14 +54,14 @@ export default function DataLoaderPage() {
   const yesNo = (value) => value ? "Yes" : "No";
   const cells = (row) => {
     switch (tab) {
-      case "Courses": return [row.name, row.degree, row.year ?? "—", row.semester ?? "—", row.weekly_hours, row.enrolled_students, yesNo(row.requires_lab), row.teachers.map((t) => t.name).join(", ") || "—"];
+      case "Courses": return [row.name, row.degree, row.year ?? "—", row.semester ?? "—", row.weekly_hours, row.enrolled_students, yesNo(row.requires_lab), yesNo(row.requires_computers), row.teachers.map((t) => t.name).join(", ") || "—"];
       case "Teachers": return [row.name, row.identifier, row.courses.join(", ") || "No assigned courses in this view"];
       case "Rooms": return [row.code, row.capacity, yesNo(row.is_lab), yesNo(row.has_computers), yesNo(row.has_projector)];
       default: return [row.degree, row.number, row.semesters.map((s) => s.number).join(", ") || "—"];
     }
   };
   const headings = {
-    Courses: ["Course", "Degree", "Year", "Semester", "Hours / wk", "Students", "Needs lab", "Teachers"],
+    Courses: ["Course", "Degree", "Year", "Semester", "Hours / wk", "Students", "Needs lab", "Needs computers", "Teachers"],
     Teachers: ["Teacher", "Identifier", "Assigned courses"],
     Rooms: ["Room", "Capacity", "Lab", "Computers", "Projector"],
     "Years & semesters": ["Degree", "Year", "Semesters"],

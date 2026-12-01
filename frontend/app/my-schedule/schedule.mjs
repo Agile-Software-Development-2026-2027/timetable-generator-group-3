@@ -47,9 +47,7 @@ export function eventsFromSessions(sessions, entries) {
   return mergeBackToBackSessions(sessions).map((session) => {
     const timeRange = `${session.start_time.slice(0, 5)}–${session.end_time.slice(0, 5)}`;
     const roomCode = session.room_code || "Room not assigned";
-    const teacherNames = session.teacher_names?.length
-      ? session.teacher_names.join(", ")
-      : "Teacher not assigned";
+    const teacherNames = session.teacher_names?.length ? session.teacher_names.join(", ") : "";
     const [background, color] = getCourseColors(session.course_id);
     return {
       id: String(session.id),

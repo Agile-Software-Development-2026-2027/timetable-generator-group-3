@@ -2,8 +2,8 @@
 
 import { useEffect, useRef, useState } from "react";
 import FullCalendar from "@fullcalendar/react";
-import { Clock3, MapPin, UserRound } from "lucide-react";
 import SessionDetailsDialog from "../calendar/session-details-dialog.jsx";
+import SessionCard from "../calendar/session-card.jsx";
 import timeGridPlugin from "@fullcalendar/react/timegrid";
 import listPlugin from "@fullcalendar/react/list";
 import breezyThemePlugin from "@fullcalendar/react/themes/breezy";
@@ -59,28 +59,9 @@ function renderSession(info) {
   const { courseName, roomCode, teacherNames, timeRange, background, color } =
     info.event.extendedProps;
 
-  return (
-    <div
-      className="calendar-event-content student-course-event personal-event"
-      style={{
-        "--course-background": background,
-        "--course-color": color,
-      }}
-    >
-      <strong className="calendar-event-title" title={courseName}>
-        {courseName}
-      </strong>
-      <span className="personal-event-meta">
-        <Clock3 size={11} aria-hidden="true" />{timeRange}
-      </span>
-      <span className="personal-event-meta">
-        <MapPin size={11} aria-hidden="true" />{roomCode}
-      </span>
-      {teacherNames && <span className="personal-event-meta calendar-event-teachers">
-        <UserRound size={11} aria-hidden="true" />{teacherNames}
-      </span>}
-    </div>
-  );
+  return <SessionCard courseName={courseName} timeRange={timeRange} roomCode={roomCode}
+    teacherNames={teacherNames} background={background} color={color} className="student-course-event"
+    fullDetails={info.view?.type?.startsWith("list")} />;
 }
 
 export default function StudentCalendar({

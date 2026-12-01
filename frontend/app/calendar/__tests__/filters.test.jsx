@@ -96,7 +96,8 @@ it("filters calendar sessions by degree, year, and semester", async () => {
   expect(screen.getByTestId("calendar-events")).not.toHaveTextContent("Mechanics");
   expect(screen.getByTestId("calendar-events")).toHaveTextContent("R101");
   expect(screen.getByTestId("calendar-events")).toHaveTextContent("Ada Lovelace");
-  expect(screen.getByTestId("calendar-events")).not.toHaveTextContent("09:00–10:00");
+  // Every calendar card shows the time, as on the student and teacher screens.
+  expect(screen.getByTestId("calendar-events")).toHaveTextContent("09:00–10:00");
   expect(screen.getByTestId("calendar-events")).not.toHaveTextContent("Room not assigned");
   expect(screen.getByTestId("calendar-events")).not.toHaveTextContent("Teacher not assigned");
   fireEvent.change(degree, { target: { value: "" } });

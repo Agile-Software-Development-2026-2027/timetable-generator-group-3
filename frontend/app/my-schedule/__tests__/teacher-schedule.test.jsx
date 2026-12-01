@@ -63,7 +63,7 @@ describe("preferenceMatch", () => {
       textColor: event.extendedProps.color,
     });
     expect(event.extendedProps).toMatchObject({ courseName: "Algorithms", roomCode: "Room not assigned",
-      teacherNames: "Teacher not assigned", timeRange: "14:00–15:00", preference: null });
+      teacherNames: "", timeRange: "14:00–15:00", preference: null });
   });
 });
 

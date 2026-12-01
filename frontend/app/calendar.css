@@ -228,20 +228,32 @@
 .campus-app.calendar-page .personal-calendar .fc .fc-timegrid-slot-label,
 .campus-app.calendar-page .personal-calendar .fc .fc-timegrid-axis { color: #8f9a9f; font-size: 11px; font-variant-numeric: tabular-nums; }
 
-/* Class cards: one tinted block with a course-coloured edge, no second border. */
-.campus-app.calendar-page .personal-calendar .timetable-session-event { border: 0; border-radius: 8px; background: transparent; box-shadow: none; }
-.campus-app.calendar-page .personal-calendar .timetable-session-event:hover .personal-event { filter: brightness(.97); box-shadow: 0 4px 12px rgba(26, 45, 54, .1); }
-.campus-app.calendar-page .personal-event { display: flex; flex-direction: column; gap: 3px; height: 100%; padding: 7px 9px; border-inline-start: 4px solid var(--course-color); border-radius: 8px; overflow: hidden; transition: box-shadow .15s ease, filter .15s ease; }
-.campus-app.calendar-page .personal-event .calendar-event-title { margin-bottom: 2px; font-size: 12px; font-weight: 700; line-height: 1.25; }
-.personal-event-meta { display: flex; align-items: center; gap: 5px; min-width: 0; font-size: 11px; line-height: 1.3; opacity: .85; }
-.personal-event-meta svg { flex: 0 0 auto; }
-.campus-app.calendar-page .personal-event .calendar-event-teachers { font-size: 11px; }
+/* Class cards (student, teacher and director): one tinted block with a course-coloured
+   edge and no second border. The card paints itself, so the FullCalendar event is clear. */
+.campus-app.calendar-page .timetable-card .timetable-session-event { border: 0; border-radius: 8px; background: transparent; box-shadow: none; }
+.campus-app.calendar-page .timetable-card .timetable-session-event:hover .session-card { filter: brightness(.97); box-shadow: 0 4px 12px rgba(26, 45, 54, .1); }
+.campus-app.calendar-page .session-card { display: flex; flex-direction: column; gap: 3px; height: 100%; padding: 7px 9px; border-inline-start: 4px solid var(--course-color); border-radius: 8px; overflow: hidden; background-color: var(--course-background); color: var(--course-color); transition: box-shadow .15s ease, filter .15s ease; }
+.campus-app.calendar-page .session-card .calendar-event-title { margin-bottom: 2px; font-size: 12px; font-weight: 700; line-height: 1.25; color: inherit; }
+.session-card-meta { font-size: 11px; line-height: 1.3; opacity: .85; }
+.campus-app.calendar-page .session-card .calendar-event-teachers { font-size: 11px; color: inherit; }
+.campus-app.calendar-page .session-card.calendar-event-conflict { box-shadow: inset 0 0 0 2px var(--unical-bordeaux); }
+.campus-app.calendar-page .session-card .calendar-conflict-warning { margin: 0; color: var(--unical-bordeaux); font-size: 10px; }
 .personal-calendar .schedule-list-day { background: none !important; color: #383838 !important; box-shadow: none !important; }
 .campus-app.calendar-page .personal-calendar [role="columnheader"] * { font-size: inherit; font-weight: inherit; color: inherit; }
 /* One line each, so a 90-minute class still shows course, time, room and teachers. */
-.campus-app.calendar-page .personal-event .calendar-event-title,
-.personal-event-meta { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.personal-event-meta { display: block; }
-.personal-event-meta svg { margin: -2px 5px 0 0; vertical-align: middle; }
+.campus-app.calendar-page .session-card .calendar-event-title,
+.session-card-meta { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.session-card-meta { display: block; }
+.session-card-meta svg { margin: -2px 5px 0 0; vertical-align: middle; }
 .personal-calendar-notice { display: flex; align-items: center; gap: 10px; }
 .personal-calendar-notice > p { flex: 1 1 auto; }
+
+/* Short classes drop the lower lines instead of cutting them in half (see SessionCard). */
+.session-card-lines-0 .session-card-meta,
+.session-card-lines-1 .session-card-room,
+.session-card-lines-1 .calendar-event-teachers,
+.session-card-lines-2 .calendar-event-teachers { display: none !important; }
+.campus-app.calendar-page .session-card-lines-0 { padding-top: 4px; padding-bottom: 4px; }
+/* The card paints the course (or picked) colour itself; FullCalendar's own event colour
+   would show as a second bar, e.g. beside each row of the List view. */
+.campus-app.calendar-page .timetable-card .timetable-session-event { --fc-event-color: transparent !important; }

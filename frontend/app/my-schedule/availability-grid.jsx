@@ -30,6 +30,22 @@ export function useLeaveWarning(dirty) {
   }, [dirty]);
 }
 
+// Placeholder grid while the slot configuration and the saved availability load.
+function AvailabilitySkeleton() {
+  return <div className="availability-skeleton" role="status">
+    <span className="visually-hidden">Loading your availability…</span>
+    <div className="availability-skeleton-grid" aria-hidden="true">
+      <span />
+      {Array.from({ length: 5 }, (_, day) => <i key={`d${day}`} className="skeleton-bar availability-skeleton-day" />)}
+      {Array.from({ length: 10 }, (_, row) => <Fragment key={row}>
+        <i className="skeleton-bar availability-skeleton-time" />
+        {Array.from({ length: 5 }, (_, day) => <i key={day} className="skeleton-bar availability-skeleton-cell"
+          style={{ animationDelay: `${((row + day) % 5) * 90}ms` }} />)}
+      </Fragment>)}
+    </div>
+  </div>;
+}
+
 // KAN-58: working days × slot-config blocks; each block is available, unavailable or preferred.
 export default function AvailabilityGrid({ teacherId, onDirtyChange, onSaved }) {
   const [days, setDays] = useState([]);
@@ -125,12 +141,13 @@ export default function AvailabilityGrid({ teacherId, onDirtyChange, onSaved }) 
   }
 
   const rows = days[0]?.slots ?? [];
+  const counts = Object.values(cells).reduce((total, state) => ({ ...total, [state]: (total[state] ?? 0) + 1 }), {});
 
   return <section className="card campus-card availability-panel" aria-labelledby="availability-title">
     <div className="availability-heading">
       <div>
-        <h2 id="availability-title" className="h5 mb-1">My availability</h2>
-        <p className="text-secondary small mb-0">
+        <h2 id="availability-title" className="availability-title">Weekly availability</h2>
+        <p className="availability-help">
           Click a block to switch between Available, Unavailable and Preferred. Drag to change several blocks.
           With the keyboard, use the arrow keys and Enter.
         </p>
@@ -138,11 +155,12 @@ export default function AvailabilityGrid({ teacherId, onDirtyChange, onSaved }) 
       <ul className="availability-legend" aria-label="Availability key">
         {STATES.map((state) => <li key={state}>
           <i className={`availability-swatch availability-${state}`} aria-hidden="true" />{STATE_LABELS[state]}
+          {status === "ready" && state !== "available" && <span className="availability-count">{counts[state] ?? 0}</span>}
         </li>)}
       </ul>
     </div>
 
-    {status === "loading" && <p className="text-secondary" role="status">Loading your availability…</p>}
+    {status === "loading" && <AvailabilitySkeleton />}
     {status === "ready" && !rows.length && <p className="text-secondary">No working days are configured yet.</p>}
     {status === "ready" && rows.length > 0 && <div className="table-responsive">
       <table className="availability-grid" aria-label="Weekly availability">

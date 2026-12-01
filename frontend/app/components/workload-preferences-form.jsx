@@ -3,7 +3,7 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { Clock3, Sun } from "lucide-react";
 import { Notification, useNotification } from "./app-shell.jsx";
-import { LoadingText } from "./loading.jsx";
+import { FieldsSkeleton } from "./loading.jsx";
 import { apiRequest } from "../../lib/api.js";
 import {
   fetchTeacherPreferences,
@@ -162,9 +162,7 @@ function PreferencesEditor({ teacherId }) {
         </div>
 
         {loadState === "loading" && (
-          <p className="text-secondary small mb-0" role="status">
-            <LoadingText>Loading workload preferences...</LoadingText>
-          </p>
+          <FieldsSkeleton label="Loading workload preferences..." fields={4} />
         )}
 
         {loadState === "error" && (

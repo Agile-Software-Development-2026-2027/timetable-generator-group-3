@@ -34,7 +34,16 @@ describe("AvailabilityGrid", () => {
 
     expect(await screen.findByRole("button", { name: "Tuesday 09:30–10:00: Preferred" })).toBeInTheDocument();
     expect(cell("Monday 09:00–09:30")).toHaveAccessibleName("Monday 09:00–09:30: Available");
-    expect(screen.getByLabelText("Availability key")).toHaveTextContent("AvailableUnavailablePreferred");
+    // The key counts the blocks marked unavailable and preferred.
+    expect(screen.getByLabelText("Availability key")).toHaveTextContent("AvailableUnavailable0Preferred1");
+  });
+
+  it("shows a placeholder grid while it loads", () => {
+    apiRequest.mockImplementation(() => new Promise(() => {}));
+    render(<AvailabilityGrid teacherId={45} />);
+
+    expect(screen.getByRole("status")).toHaveTextContent("Loading your availability…");
+    expect(screen.queryByRole("table")).toBeNull();
   });
 
   it("cycles a block when it is clicked", async () => {

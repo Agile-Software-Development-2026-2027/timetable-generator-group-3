@@ -85,3 +85,14 @@ export function CalendarSkeleton({ label }) {
     </div>
   </div>;
 }
+
+// Placeholder form fields (label + input) while a form loads.
+export function FieldsSkeleton({ label, fields = 3 }) {
+  return <div className="fields-skeleton" role="status">
+    <span className="visually-hidden">{label}</span>
+    {Array.from({ length: fields }, (_, index) => <span key={index} className="fields-skeleton-field" aria-hidden="true">
+      <i className="skeleton-bar fields-skeleton-label" />
+      <i className="skeleton-bar fields-skeleton-input" />
+    </span>)}
+  </div>;
+}

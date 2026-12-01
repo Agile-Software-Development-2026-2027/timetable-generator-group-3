@@ -788,27 +788,53 @@ body { background: var(--unical-pale-grey); color: var(--unical-dark-grey); }
 }
 
 /* KAN-58: teacher availability grid on /my-schedule. */
-.availability-panel { padding: 1.2rem 1.3rem; margin-top: 1.5rem; }
-.availability-heading { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .75rem 1.5rem; margin-bottom: 1rem; }
-.availability-legend { display: flex; flex-wrap: wrap; gap: .4rem 1rem; margin: 0; padding: 0; list-style: none; color: #576268; font-size: .82rem; }
-.availability-legend li { display: inline-flex; align-items: center; gap: .4rem; }
-.availability-swatch { display: inline-block; width: 16px; height: 16px; border-radius: 4px; border: 1px solid #c6cdcf; }
-.availability-grid { width: 100%; min-width: 520px; table-layout: fixed; border-collapse: separate; border-spacing: 3px; user-select: none; }
-.availability-grid thead th:first-child { width: 64px; }
-.availability-grid th { color: #576268; font-size: .74rem; font-weight: 700; text-align: center; white-space: nowrap; }
-.availability-grid tbody th { padding-right: .4rem; text-align: right; font-variant-numeric: tabular-nums; }
-.availability-grid .availability-gap th { padding: .1rem 0; border-top: 1px dashed #c6cdcf; border-bottom: 1px dashed #c6cdcf; background: #f6f9f9; color: #758b8e; font-size: .7rem; font-weight: 600; letter-spacing: .04em; text-align: center; }
-.availability-gap th span { margin-left: .35rem; font-weight: 400; font-variant-numeric: tabular-nums; }
-.availability-cell { display: block; width: 100%; height: 22px; border: 1px solid #dfe4e6; border-radius: 4px; cursor: pointer; touch-action: none; }
+/* My availability: the weekly grid on the left, workload preferences in a side panel. */
+.availability-layout { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 1.5rem; align-items: start; margin-top: 1.75rem; }
+.availability-aside { position: sticky; top: 5.5rem; }
+.campus-app .availability-aside .slot-card { margin: 0 !important; padding: 4px 22px; border-radius: 14px; box-shadow: 0 10px 26px rgba(26, 75, 94, .06); }
+.campus-app .availability-aside .slot-fields { grid-template-columns: minmax(0, 1fr); gap: 14px; }
+.availability-aside .slot-actions .btn { width: 100%; }
+.availability-aside .slot-section > p.small { font-size: .8rem; line-height: 1.5; }
+@media (max-width: 1199px) {
+  .availability-layout { grid-template-columns: minmax(0, 1fr); }
+  .availability-aside { position: static; }
+  .campus-app .availability-aside .slot-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 575px) { .campus-app .availability-aside .slot-fields { grid-template-columns: minmax(0, 1fr); } }
+
+.availability-panel { margin: 0; padding: 1.5rem 1.6rem 1.35rem; border-radius: 14px; }
+.availability-heading { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 1rem 2rem; margin-bottom: 1.4rem; padding-bottom: 1.2rem; border-bottom: 1px solid #eef1f2; }
+.availability-title { margin: 0 0 .35rem; color: #30383b; font-size: 1.1rem; font-weight: 700; letter-spacing: -.01em; }
+.availability-help { max-width: 62ch; margin: 0; color: #7d898e; font-size: .84rem; line-height: 1.5; }
+.availability-legend { display: flex; flex-wrap: wrap; gap: .5rem; margin: 0; padding: 0; list-style: none; color: #576268; font-size: .8rem; }
+.availability-legend li { display: inline-flex; align-items: center; gap: .45rem; padding: .35rem .7rem; border: 1px solid #e8edef; border-radius: 999px; background: #fbfcfc; font-weight: 600; }
+.availability-count { min-width: 1.4rem; padding: 0 .4rem; border-radius: 999px; background: #eef1f2; color: #576268; font-size: .72rem; text-align: center; font-variant-numeric: tabular-nums; }
+.availability-swatch { display: inline-block; width: 14px; height: 14px; border-radius: 4px; border: 1px solid #c6cdcf; }
+
+.availability-grid { width: 100%; min-width: 560px; table-layout: fixed; border-collapse: separate; border-spacing: 6px 5px; user-select: none; }
+.availability-grid thead th:first-child { width: 58px; }
+.availability-grid thead th { padding-bottom: .4rem; color: #30383b; font-size: .78rem; font-weight: 700; text-align: center; white-space: nowrap; }
+.availability-grid tbody th { padding-right: .5rem; color: #8a969b; font-size: .74rem; font-weight: 600; text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.availability-grid .availability-gap th { padding: .45rem 0; border: 0; border-radius: 8px; background: repeating-linear-gradient(135deg, #f7f9f9, #f7f9f9 6px, #f1f4f5 6px, #f1f4f5 12px); color: #758b8e; font-size: .72rem; font-weight: 700; letter-spacing: .02em; text-align: center; }
+.availability-gap th span { margin-left: .4rem; font-weight: 500; font-variant-numeric: tabular-nums; }
+.availability-cell { display: block; width: 100%; height: 32px; border: 1px solid #e3e8ea; border-radius: 7px; cursor: pointer; touch-action: none; transition: border-color .12s ease, box-shadow .12s ease, background-color .12s ease; }
+.availability-cell:hover { border-color: #b8c0c4; box-shadow: 0 2px 6px rgba(35, 49, 58, .08); }
 .availability-cell:focus-visible { outline: 3px solid #b71918; outline-offset: 1px; }
 .availability-available { background: #fff; }
-.availability-unavailable { background: repeating-linear-gradient(45deg, #e9ecee, #e9ecee 4px, #d9dee1 4px, #d9dee1 8px); border-color: #b8c0c4; }
-.availability-preferred { background: #e5f1e9; border-color: #47765c; }
-.availability-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: .6rem; margin-top: 1rem; }
-.availability-dirty { margin-right: auto; color: #987a3e; font-size: .82rem; font-weight: 700; }
-.availability-message { margin: .8rem 0 0; font-size: .85rem; }
+.availability-unavailable { background: repeating-linear-gradient(45deg, #eef0f2, #eef0f2 5px, #e2e6e8 5px, #e2e6e8 10px); border-color: #c9d0d3; }
+.availability-preferred { background: #e3f2e8; border-color: #5f9775; box-shadow: inset 0 0 0 1px rgba(95, 151, 117, .25); }
+.availability-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: .6rem; margin-top: 1.25rem; padding-top: 1.1rem; border-top: 1px solid #eef1f2; }
+.availability-dirty { margin-right: auto; display: inline-flex; align-items: center; gap: .4rem; color: #987a3e; font-size: .82rem; font-weight: 700; }
+.availability-dirty::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: #d2a13f; }
+.availability-message { margin: 1rem 0 0; font-size: .85rem; }
 .availability-message-error { color: #963440; }
 .availability-message-success { color: #205e4b; }
+
+/* Placeholder grid while availability loads. */
+.availability-skeleton-grid { display: grid; grid-template-columns: 58px repeat(5, minmax(0, 1fr)); gap: 5px 6px; min-width: 560px; }
+.availability-skeleton-grid .availability-skeleton-day { width: 45%; height: .6rem; margin: .2rem auto .7rem; }
+.availability-skeleton-grid .availability-skeleton-time { width: 70%; height: .55rem; margin: auto .5rem auto auto; }
+.availability-skeleton-grid .availability-skeleton-cell { height: 32px; border-radius: 7px; }
 .schedule-semester-tabs { display: flex; flex-wrap: wrap; gap: .4rem; margin-bottom: .8rem; }
 /* The teacher's week repeats all semester: do not highlight "today". */
 .teacher-schedule .fc-day-today { background: none !important; }

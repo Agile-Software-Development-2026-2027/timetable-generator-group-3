@@ -31,10 +31,12 @@ export default function MyAvailabilityPage() {
 
         {/* KAN-58 availability grid, then the KAN-72 workload editor. */}
         {signedInTeacher && (teacherId
-          ? <>
+          ? <div className="availability-layout">
               <AvailabilityGrid teacherId={teacherId} onDirtyChange={setAvailabilityDirty} />
-              <WorkloadPreferencesForm teacherId={teacherId} />
-            </>
+              <aside className="availability-aside" aria-label="Workload preferences">
+                <WorkloadPreferencesForm teacherId={teacherId} />
+              </aside>
+            </div>
           : <NotLinkedMessage />)}
       </main>
     </div>

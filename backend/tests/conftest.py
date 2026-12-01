@@ -170,6 +170,13 @@ def course(session):
     return course
 
 
+def manage_degrees(session, api, *degree_ids):
+    """KAN-60: let the director signed in on `api` manage these degrees."""
+    director = session.get(AppUser, api.user_id)
+    director.degrees.extend(session.get(Degree, degree_id) for degree_id in degree_ids)
+    session.commit()
+
+
 @pytest.fixture()
 def legacy_director_client(client, session, make_token):
     """Authenticate existing timetable tests as a director."""

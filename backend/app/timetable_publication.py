@@ -8,7 +8,7 @@ from pydantic import BaseModel
 from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
-from app.auth import CurrentUser, get_current_user
+from app.auth import CurrentUser, get_current_user, require_degree_access
 from app.database import get_session
 from app.models import Course, Degree, PublishedSession, ScheduleSession, TimetablePublication
 
@@ -66,6 +66,7 @@ def publication_status(
     degree_id: Annotated[int, Query(gt=0)],
 ) -> PublicationStatus:
     require_degree(session, degree_id)
+    require_degree_access(degree_id, user)  # KAN-60
     return _status(session, degree_id)
 
 
@@ -77,6 +78,8 @@ def publish_timetable(
 ) -> PublicationStatus:
     if user.role != "director":
         raise HTTPException(403, "Only directors can publish timetables.")
+    if session.get(Degree, degree_id) is not None:
+        require_degree_access(degree_id, user)  # KAN-60
     try:
         # PostgreSQL row lock serializes concurrent publications for this degree.
         # All changes below are committed together, or none are committed.

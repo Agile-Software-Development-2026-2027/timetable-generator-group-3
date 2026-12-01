@@ -230,8 +230,13 @@ def assign_degrees(
     user_id: uuid.UUID,
     data: DegreeAssignment,
     session: Database,
-    _current_user: Annotated[CurrentUser, Depends(require_role("director"))],
+    current_user: Annotated[CurrentUser, Depends(require_role("director"))],
 ) -> DegreeAssignmentView:
+    """KAN-60: share or withdraw the degrees the signed-in director manages.
+
+    A director cannot grant a degree they do not manage, so nobody can widen
+    their own access, and degrees outside their scope are left untouched.
+    """
     user = session.get(AppUser, user_id)
 
     if user is None:
@@ -247,7 +252,12 @@ def assign_degrees(
     if len(degrees) != len(set(data.degree_ids)):
         raise HTTPException(404, "One or more degrees were not found.")
 
-    user.degrees = list(degrees)
+    managed = set(current_user.degree_ids)
+    if any(degree.id not in managed for degree in degrees):
+        raise HTTPException(403, "You can only assign degrees you manage.")
+
+    outside_scope = [degree for degree in user.degrees if degree.id not in managed]
+    user.degrees = outside_scope + list(degrees)
     session.commit()
 
     return DegreeAssignmentView(

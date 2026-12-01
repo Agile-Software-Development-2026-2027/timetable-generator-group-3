@@ -13,6 +13,7 @@ import {
   getCalendarWeekSettings,
   getResponsiveCalendarView,
   getCourseColors,
+  mergeBackToBackSessions,
 } from "../calendar/sessions.mjs";
 
 
@@ -121,7 +122,7 @@ export default function StudentCalendar({
   const sessionRange = getCalendarTimeRange(sessions, slotConfig);
   const slotMinTime = [visibleRange.min, sessionRange.min].sort()[0];
   const slotMaxTime = [visibleRange.max, sessionRange.max].sort().at(-1);
-  const events = sessions.map(sessionToEvent);
+  const events = mergeBackToBackSessions(sessions).map(sessionToEvent);
 
   return (
     <section

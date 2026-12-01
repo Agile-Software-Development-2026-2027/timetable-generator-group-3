@@ -24,9 +24,9 @@ describe("AppNav", () => {
     expect(active[0]).toHaveAttribute("href", current);
   });
 
-  it("shows a teacher only My schedule", () => {
+  it("shows a teacher My schedule and My availability", () => {
     renderNav("/my-schedule", signedIn("teacher"));
-    expect(linkLabels()).toEqual(["My schedule"]);
+    expect(linkLabels()).toEqual(["My schedule", "My availability"]);
     expect(screen.getByRole("link", { name: "University of Calabria" })).toHaveAttribute("href", "/my-schedule");
   });
 

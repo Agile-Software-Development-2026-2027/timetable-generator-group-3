@@ -2,6 +2,7 @@
 
 import { Pencil, Trash2 } from "lucide-react";
 import { useEffect, useState } from "react";
+import { SkeletonRows } from "../components/loading.jsx";
 import { apiRequest } from "../../lib/api.js";
 import { AppNav, Notification, useNotification } from "../components/app-shell.jsx";
 import { paginate, pageSizes } from "../rooms/room-table.mjs";
@@ -152,8 +153,7 @@ export default function StudentsPage() {
     <AppNav current="/students" />
     <main className="container degrees-main py-4">
       <header className="degrees-heading mb-3">
-        <p className="eyebrow mb-2">ACADEMIC PLANNING</p>
-        <h1 className="display-5 fw-semibold mb-1">Students</h1>
+        <h1 className="display-5 fw-medium mb-1">Students</h1>
         <p className="text-secondary mb-0">Manage registered student profiles.</p>
       </header>
       <Notification notification={notification} onClose={() => notify(null)} />
@@ -203,9 +203,9 @@ export default function StudentsPage() {
                   </div></td>
                 </tr>;
               })}
-              {!rows.length && <tr><td colSpan="5" className="room-table-message">
-                {loadState === "loading" ? "Loading students..." :
-                  loadState === "error" ? loadError :
+              {loadState === "loading" && <SkeletonRows columns={5} label="Loading students..." />}
+              {!rows.length && loadState !== "loading" && <tr><td colSpan="5" className="room-table-message">
+                {loadState === "error" ? loadError :
                   search || degreeFilter ? "No matching students" : "No students yet"}
               </td></tr>}
             </tbody>

@@ -26,12 +26,12 @@ body { background: linear-gradient(180deg, #f8f4f4 0%, #f5eeee 100%); color: #38
 .degree-card-body { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: 1.1rem 1.2rem; }
 .degree-card-main { flex: 1; background: transparent; border: 0; padding: 0; color: inherit; text-align: left; }
 .degree-card-main:focus-visible { outline: 3px solid #e03231; outline-offset: 2px; border-radius: 12px; }
-.degree-code { font-size: .67rem; letter-spacing: .12em; text-transform: uppercase; color: #929ca0; font-weight: 700; margin-bottom: .45rem; }
+.degree-code { font-size: 12px; letter-spacing: 0; color: #929ca0; font-weight: 500; margin-bottom: .45rem; }
 .degree-name { font-size: 1.15rem; font-weight: 700; color: #30383b; line-height: 1.3; margin-bottom: .5rem; }
 .degree-meta { display: flex; gap: 1rem; flex-wrap: wrap; margin-top: .2rem; }
 .degree-stat { display: inline-flex; align-items: center; gap: .45rem; min-width: 72px; padding: .35rem .55rem; border-radius: 10px; background: #f8f3f3; border: 1px solid #eee3e3; }
 .degree-stat strong { font-size: 1rem; color: #461d1d; }
-.degree-stat small { font-size: .68rem; text-transform: uppercase; letter-spacing: .08em; color: #917070; }
+.degree-stat small { font-size: 12px; letter-spacing: 0; color: #917070; }
 .degree-actions { display: flex; gap: .55rem; flex-wrap: wrap; }
 .semester-preview { margin-top: .65rem; }
 .semester-preview-pills { margin-top: .35rem; }
@@ -238,7 +238,7 @@ body { background: linear-gradient(180deg, #f8f4f4 0%, #f5eeee 100%); color: #38
 .generation-confirm-stats > div { display: flex; align-items: center; gap: .65rem; min-width: 0; padding: .65rem .75rem; border: 1px solid #eee4e4; border-radius: 11px; background: rgba(255,255,255,.82); }
 .generation-confirm-stats strong { color: var(--unical-bordeaux); font-size: 1.25rem; line-height: 1; font-variant-numeric: tabular-nums; }
 .generation-confirm-stats span { color: #61767b; font-size: .72rem; line-height: 1.25; }
-.generation-confirm-summary-label { color: #9ba5a9; font-size: .72rem; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
+.generation-confirm-summary-label { color: #9ba5a9; font-size: 12px; font-weight: 500; letter-spacing: 0; }
 .generation-confirm-warning { display: flex; align-items: flex-start; gap: .7rem; margin-bottom: .85rem; padding: .85rem .95rem; border: 1px solid #efdfb9; border-radius: 13px; background: linear-gradient(135deg, #fff8e9, #fffdf7); color: #74561a; font-size: .84rem; line-height: 1.5; }
 .generation-confirm-warning > div { display: grid; gap: .2rem; }
 .generation-confirm-warning strong { color: #715115; }
@@ -424,7 +424,7 @@ body { background: linear-gradient(180deg, #f8f4f4 0%, #f5eeee 100%); color: #38
 .degree-meta { display: flex; gap: 1rem; flex-wrap: wrap; margin-top: .2rem; }
 .degree-stat { display: inline-flex; align-items: center; gap: .45rem; min-width: 72px; padding: .35rem .55rem; border: 1px solid #eee3e3; border-radius: 10px; background: #f8f3f3; color: #461d1d; font-size: inherit; font-weight: inherit; letter-spacing: normal; }
 .degree-stat strong { font-size: 1rem; color: #461d1d; }
-.degree-stat small { font-size: .68rem; text-transform: uppercase; letter-spacing: .08em; color: #917070; }
+.degree-stat small { font-size: 12px; letter-spacing: 0; color: #917070; }
 .degree-actions { display: flex; flex: initial; gap: .55rem; flex-wrap: wrap; }
 .degree-actions .btn { display: inline-flex; align-items: center; justify-content: center; gap: .45rem; height: auto; border-radius: 10px; font-weight: 600; }
 .degree-actions .btn-edit { padding: .5rem .85rem; border: 1px solid #efe8e8; background: #f5f6f7; color: #5b1919; }
@@ -487,7 +487,7 @@ body { background: linear-gradient(180deg, #f8f4f4 0%, #f5eeee 100%); color: #38
 .room-col-features { width: 330px; }
 .room-col-scheduled { width: 200px; }
 .room-col-actions { width: 210px; }
-.room-table thead th { padding: .7rem 1.2rem; border-bottom: 1px solid #e8dcdc; background: #fafbfb; color: #69757a; font-size: .72rem; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; white-space: nowrap; }
+.room-table thead th { padding: .7rem 1.2rem; border-bottom: 1px solid #e8dcdc; background: #fafbfb; color: #69757a; font-size: 12px; font-weight: 500; letter-spacing: 0; white-space: nowrap; }
 .room-table tbody th, .room-table tbody td { padding: .6rem 1.2rem; border-color: #f2eded; }
 .room-table tbody tr:last-child > * { border-bottom: 0; }
 .room-table .room-code { color: #30383b; font-size: .92rem; font-weight: 700; overflow-wrap: anywhere; }
@@ -788,28 +788,156 @@ body { background: var(--unical-pale-grey); color: var(--unical-dark-grey); }
 }
 
 /* KAN-58: teacher availability grid on /my-schedule. */
-.availability-panel { padding: 1.2rem 1.3rem; margin-top: 1.5rem; }
-.availability-heading { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .75rem 1.5rem; margin-bottom: 1rem; }
-.availability-legend { display: flex; flex-wrap: wrap; gap: .4rem 1rem; margin: 0; padding: 0; list-style: none; color: #576268; font-size: .82rem; }
-.availability-legend li { display: inline-flex; align-items: center; gap: .4rem; }
-.availability-swatch { display: inline-block; width: 16px; height: 16px; border-radius: 4px; border: 1px solid #c6cdcf; }
-.availability-grid { width: 100%; min-width: 520px; table-layout: fixed; border-collapse: separate; border-spacing: 3px; user-select: none; }
-.availability-grid thead th:first-child { width: 64px; }
-.availability-grid th { color: #576268; font-size: .74rem; font-weight: 700; text-align: center; white-space: nowrap; }
-.availability-grid tbody th { padding-right: .4rem; text-align: right; font-variant-numeric: tabular-nums; }
-.availability-grid .availability-gap th { padding: .1rem 0; border-top: 1px dashed #c6cdcf; border-bottom: 1px dashed #c6cdcf; background: #f6f9f9; color: #758b8e; font-size: .7rem; font-weight: 600; letter-spacing: .04em; text-align: center; }
-.availability-gap th span { margin-left: .35rem; font-weight: 400; font-variant-numeric: tabular-nums; }
-.availability-cell { display: block; width: 100%; height: 22px; border: 1px solid #dfe4e6; border-radius: 4px; cursor: pointer; touch-action: none; }
+/* My availability: the weekly grid on the left, workload preferences in a side panel. */
+.availability-layout { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 1.5rem; align-items: start; margin-top: 1.75rem; }
+.availability-aside { position: sticky; top: 5.5rem; }
+.campus-app .availability-aside .slot-card { margin: 0 !important; padding: 4px 22px; border-radius: 14px; box-shadow: 0 10px 26px rgba(26, 75, 94, .06); }
+.campus-app .availability-aside .slot-fields { grid-template-columns: minmax(0, 1fr); gap: 14px; }
+.availability-aside .slot-actions .btn { width: 100%; }
+.availability-aside .slot-section > p.small { font-size: .8rem; line-height: 1.5; }
+@media (max-width: 1199px) {
+  .availability-layout { grid-template-columns: minmax(0, 1fr); }
+  .availability-aside { position: static; }
+  .campus-app .availability-aside .slot-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 575px) { .campus-app .availability-aside .slot-fields { grid-template-columns: minmax(0, 1fr); } }
+
+.availability-panel { position: relative; margin: 0; padding: 1.5rem 1.6rem 1.35rem; border-radius: 14px; }
+.availability-heading { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 1rem 2rem; margin-bottom: 1.4rem; padding-bottom: 1.2rem; border-bottom: 1px solid #eef1f2; }
+.availability-title { margin: 0 0 .35rem; color: #30383b; font-size: 1.1rem; font-weight: 700; letter-spacing: -.01em; }
+.availability-help { max-width: 62ch; margin: 0; color: #7d898e; font-size: .84rem; line-height: 1.5; }
+.availability-legend { display: flex; flex-wrap: wrap; gap: .5rem; margin: 0; padding: 0; list-style: none; color: #576268; font-size: .8rem; }
+.availability-legend li { display: inline-flex; align-items: center; gap: .45rem; padding: .35rem .7rem; border: 1px solid #e8edef; border-radius: 999px; background: #fbfcfc; font-weight: 600; }
+.availability-count { min-width: 1.4rem; padding: 0 .4rem; border-radius: 999px; background: #eef1f2; color: #576268; font-size: .72rem; text-align: center; font-variant-numeric: tabular-nums; }
+.availability-swatch { display: inline-block; width: 14px; height: 14px; border-radius: 4px; border: 1px solid #c6cdcf; }
+
+.availability-grid { width: 100%; min-width: 560px; table-layout: fixed; border-collapse: separate; border-spacing: 6px 5px; user-select: none; }
+.availability-grid thead th:first-child { width: 58px; }
+.availability-grid thead th { padding-bottom: .4rem; color: #30383b; font-size: .78rem; font-weight: 700; text-align: center; white-space: nowrap; }
+.availability-grid tbody th { padding-right: .5rem; color: #8a969b; font-size: .74rem; font-weight: 600; text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.availability-grid .availability-gap th { padding: .45rem 0; border: 0; border-radius: 8px; background: repeating-linear-gradient(135deg, #f7f9f9, #f7f9f9 6px, #f1f4f5 6px, #f1f4f5 12px); color: #758b8e; font-size: .72rem; font-weight: 700; letter-spacing: .02em; text-align: center; }
+.availability-gap th span { margin-left: .4rem; font-weight: 500; font-variant-numeric: tabular-nums; }
+.availability-cell { display: block; width: 100%; height: 32px; border: 1px solid #e3e8ea; border-radius: 7px; cursor: pointer; touch-action: none; transition: border-color .12s ease, box-shadow .12s ease, background-color .12s ease; }
+.availability-cell:hover { border-color: #b8c0c4; box-shadow: 0 2px 6px rgba(35, 49, 58, .08); }
 .availability-cell:focus-visible { outline: 3px solid #b71918; outline-offset: 1px; }
 .availability-available { background: #fff; }
-.availability-unavailable { background: repeating-linear-gradient(45deg, #e9ecee, #e9ecee 4px, #d9dee1 4px, #d9dee1 8px); border-color: #b8c0c4; }
-.availability-preferred { background: #e5f1e9; border-color: #47765c; }
-.availability-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: .6rem; margin-top: 1rem; }
-.availability-dirty { margin-right: auto; color: #987a3e; font-size: .82rem; font-weight: 700; }
-.availability-message { margin: .8rem 0 0; font-size: .85rem; }
+.availability-unavailable { background: repeating-linear-gradient(45deg, #eef0f2, #eef0f2 5px, #e2e6e8 5px, #e2e6e8 10px); border-color: #c9d0d3; }
+.availability-preferred { background: #e3f2e8; border-color: #5f9775; box-shadow: inset 0 0 0 1px rgba(95, 151, 117, .25); }
+/* Picked but not marked yet: a bordeaux outline over whatever the block shows now. */
+.availability-cell.is-selected { border-color: #b71918; box-shadow: 0 0 0 2px rgba(183, 25, 24, .22); background-color: #fdf4f4; }
+
+/* The menu that opens next to the picked blocks. */
+.availability-menu { position: absolute; z-index: 20; display: grid; width: 210px; padding: .45rem; border: 1px solid #eadede; border-radius: 12px; background: #fff; box-shadow: 0 16px 40px rgba(26, 45, 54, .18); animation: availability-menu-in .12s ease-out; }
+.availability-menu-title { margin: .2rem .5rem .4rem; color: #7d898e; font-size: .74rem; font-weight: 600; }
+.availability-menu-option { display: flex; align-items: center; gap: .6rem; padding: .5rem .55rem; border: 0; border-radius: 8px; background: none; color: #30383b; font-size: .86rem; font-weight: 600; text-align: left; }
+.availability-menu-option:hover, .availability-menu-option:focus-visible { background: #f6f1f1; outline: none; }
+.availability-menu-option:focus-visible { box-shadow: inset 0 0 0 2px #b71918; }
+.availability-menu-cancel { margin-top: .25rem; padding: .45rem .55rem; border: 0; border-top: 1px solid #f0f2f3; border-radius: 0 0 8px 8px; background: none; color: #7d898e; font-size: .8rem; text-align: left; }
+.availability-menu-cancel:hover, .availability-menu-cancel:focus-visible { color: #30383b; background: #fafbfb; outline: none; }
+@keyframes availability-menu-in { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .availability-menu { animation: none; } }
+.availability-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: .6rem; margin-top: 1.25rem; padding-top: 1.1rem; border-top: 1px solid #eef1f2; }
+.availability-dirty { margin-right: auto; display: inline-flex; align-items: center; gap: .4rem; color: #987a3e; font-size: .82rem; font-weight: 700; }
+.availability-dirty::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: #d2a13f; }
+.availability-message { margin: 1rem 0 0; font-size: .85rem; }
 .availability-message-error { color: #963440; }
 .availability-message-success { color: #205e4b; }
+
+/* Placeholder grid while availability loads. */
+.availability-skeleton-grid { display: grid; grid-template-columns: 58px repeat(5, minmax(0, 1fr)); gap: 5px 6px; min-width: 560px; }
+.availability-skeleton-grid .availability-skeleton-day { width: 45%; height: .6rem; margin: .2rem auto .7rem; }
+.availability-skeleton-grid .availability-skeleton-time { width: 70%; height: .55rem; margin: auto .5rem auto auto; }
+.availability-skeleton-grid .availability-skeleton-cell { height: 32px; border-radius: 7px; }
 .schedule-semester-tabs { display: flex; flex-wrap: wrap; gap: .4rem; margin-bottom: .8rem; }
 /* The teacher's week repeats all semester: do not highlight "today". */
 .teacher-schedule .fc-day-today { background: none !important; }
 .teacher-schedule .schedule-list-day { background: none !important; color: #383838 !important; box-shadow: none !important; font-weight: 400 !important; }
+
+/* My courses (unslop pass): ruled lists on neutral surfaces. Times and rooms are set in
+   mono like a printed timetable. Colour is kept for meaning: a small dot per course and,
+   in each elective's week strip, Unical bordeaux where it clashes with the student's week. */
+.my-courses {
+  --mc-text: #171717; --mc-text-2: #525252; --mc-muted: #737373;
+  --mc-line: rgba(23, 23, 23, .08); --mc-raised: #f4f4f5; --mc-accent: #9f1716;
+  --mc-ease: cubic-bezier(.22, 1, .36, 1);
+  display: grid; gap: 32px; color: var(--mc-text);
+}
+.my-courses-section { padding: 24px 24px 8px; border: 1px solid var(--mc-line); border-radius: 16px; background: #fff; box-shadow: 0 1px 2px rgba(0, 0, 0, .04); }
+.my-courses-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 24px; min-height: 36px; margin-bottom: 8px; }
+.my-courses-head h2 { margin: 0; font-size: 18px; font-weight: 500; line-height: 24px; color: var(--mc-text); }
+.my-courses-meta { margin: 0; font-family: var(--font-mono), ui-monospace, monospace; font-size: 12px; line-height: 16px; color: var(--mc-muted); font-variant-numeric: tabular-nums; }
+.my-courses-search { display: flex; align-items: center; gap: 8px; width: min(100%, 240px); height: 36px; padding: 0 12px; border: 1px solid var(--mc-line); border-radius: 8px; background: var(--mc-raised); color: var(--mc-muted); transition: border-color 150ms var(--mc-ease), background-color 150ms var(--mc-ease); }
+.my-courses-search:focus-within { border-color: rgba(23, 23, 23, .24); background: #fff; }
+.my-courses-search input { flex: 1; min-width: 0; border: 0; background: none; color: var(--mc-text); font-size: 14px; outline: none; }
+.my-courses-key { display: flex; gap: 16px; margin: 0 0 8px; font-size: 12px; line-height: 16px; color: var(--mc-muted); }
+.my-courses-key span { display: inline-flex; align-items: center; gap: 6px; }
+.my-courses-key i { display: inline-block; width: 8px; height: 8px; border-radius: 2px; }
+.my-courses-empty { margin: 8px 0 16px; padding: 20px; border: 1px dashed var(--mc-line); border-radius: 12px; font-size: 14px; color: var(--mc-muted); text-align: center; }
+
+.course-list { margin: 0; padding: 0; list-style: none; }
+.course-row { display: grid; grid-template-columns: 8px minmax(0, 1fr) minmax(200px, auto) 88px; align-items: center; gap: 16px; padding: 16px 0; border-top: 1px solid var(--mc-line); }
+.course-row-elective { grid-template-columns: 8px minmax(0, 1fr) auto minmax(200px, auto) 88px; }
+.course-row-dot { width: 8px; height: 8px; border-radius: 50%; align-self: start; margin-top: 7px; }
+.course-row-name { min-width: 0; }
+.course-row-name h3 { margin: 0 0 4px; font-size: 15px; font-weight: 500; line-height: 22px; color: var(--mc-text); overflow-wrap: anywhere; }
+.course-row-name p { margin: 0; font-size: 13px; line-height: 20px; color: var(--mc-muted); }
+.course-row-slots { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; font-family: var(--font-mono), ui-monospace, monospace; font-size: 12px; line-height: 16px; color: var(--mc-text-2); font-variant-numeric: tabular-nums; }
+.course-row-slots li { display: flex; gap: 12px; white-space: nowrap; }
+.course-row-room { color: var(--mc-muted); }
+.course-row-unscheduled { font-family: inherit; font-size: 13px; color: var(--mc-muted); }
+.course-row-action { display: flex; justify-content: flex-end; }
+.course-row-remove { height: 32px; padding: 0 8px; border: 0; border-radius: 8px; background: none; font-size: 13px; color: var(--mc-muted); transition: color 150ms var(--mc-ease), background-color 150ms var(--mc-ease); }
+.course-row-remove:hover:not(:disabled) { background: var(--mc-raised); color: var(--mc-accent); }
+.course-row-add { height: 32px; padding: 0 16px; border: 1px solid var(--mc-line); border-radius: 8px; background: var(--mc-raised); font-size: 13px; font-weight: 500; color: var(--mc-text); transition: background-color 150ms var(--mc-ease), border-color 150ms var(--mc-ease); }
+.course-row-add:hover:not(:disabled) { border-color: rgba(23, 23, 23, .2); background: #ebebed; color: var(--mc-text); }
+.course-row-add:active:not(:disabled) { transform: scale(.98); }
+.course-row-remove:focus-visible, .course-row-add:focus-visible { outline: 2px solid var(--mc-accent); outline-offset: 2px; }
+
+.course-fit { margin: 0; font-size: 13px; line-height: 20px; }
+.course-fit-ok { color: var(--mc-muted); }
+.course-fit-clash { color: var(--mc-accent); }
+
+/* Monday to Friday, 08:00 to 20:00, one thin column per day. */
+.week-strip { display: flex; gap: 4px; }
+.week-strip-day { display: grid; justify-items: center; gap: 4px; }
+.week-strip-day span { font-family: var(--font-mono), ui-monospace, monospace; font-size: 11px; line-height: 12px; color: var(--mc-muted); }
+.week-strip-track { position: relative; width: 16px; height: 56px; border-radius: 3px; background: var(--mc-raised); overflow: hidden; }
+.week-strip-track i { position: absolute; left: 0; right: 0; border-radius: 2px; }
+.week-strip-mine { background: #c4c4c9; }
+.week-strip-course { background: #52525b; }
+.week-strip-clash { background: var(--mc-accent); }
+
+.course-clash-dialog h2 { margin: 0 0 8px; font-size: 18px; font-weight: 500; line-height: 24px; color: #171717; }
+.course-clash-dialog > p { margin: 0 0 16px; font-size: 14px; color: #525252; }
+.course-clash-list { display: grid; gap: 8px; margin: 0 0 16px; padding: 12px 16px; border: 1px solid rgba(23, 23, 23, .08); border-radius: 10px; list-style: none; font-size: 13px; color: #525252; }
+.course-clash-list li { display: flex; flex-wrap: wrap; gap: 4px 12px; }
+.course-clash-time { font-family: var(--font-mono), ui-monospace, monospace; font-size: 12px; color: #9f1716; }
+.course-clash-dialog .course-clash-note { margin-bottom: 0; font-size: 13px; color: #737373; }
+.campus-app .course-clash-dialog .generation-confirm-actions .btn, .course-clash-dialog .generation-confirm-actions .btn { height: 36px; padding: 0 16px; border-radius: 8px; font-size: 14px; font-weight: 500; }
+
+@media (max-width: 991px) {
+  .course-row, .course-row-elective { grid-template-columns: 8px minmax(0, 1fr) 88px; }
+  .course-row .course-row-slots, .course-row-elective .week-strip { grid-column: 2 / 3; }
+  .course-row-action { grid-column: 3; grid-row: 1; }
+}
+@media (prefers-reduced-motion: reduce) { .course-row-add:active:not(:disabled) { transform: none; } }
+
+/* Small labels above a dialog or section title: sentence case, no wide tracking,
+   no heavy weight (unslop). Page titles have no label above them. */
+.campus-app .eyebrow, .eyebrow, .login-brand-copy .eyebrow, .login-card .eyebrow,
+.generation-confirm-heading-copy .eyebrow, .page-heading .eyebrow {
+  font-size: 12px; font-weight: 500; letter-spacing: 0; text-transform: none;
+}
+
+/* My courses placeholder: the same rows as the loaded page, in soft grey. */
+.courses-skeleton .courses-skeleton-dot { background: #e4e4e7; }
+.courses-skeleton .course-row-name { display: grid; gap: 8px; }
+.courses-skeleton .courses-skeleton-title { height: 12px; }
+.courses-skeleton .courses-skeleton-line { width: 30%; height: 10px; }
+.courses-skeleton-slots { display: grid; gap: 8px; width: 200px; }
+.courses-skeleton-slots .skeleton-bar { height: 10px; }
+.courses-skeleton-slots .skeleton-bar + .skeleton-bar { width: 70%; }
+.courses-skeleton .courses-skeleton-button { width: 56px; height: 32px; border-radius: 8px; }
+.courses-skeleton .week-strip-track { animation: calendar-skeleton-pulse 1.6s ease-in-out infinite; }
+.courses-skeleton .week-strip { padding-bottom: 16px; }
+@media (prefers-reduced-motion: reduce) { .courses-skeleton .week-strip-track { animation: none; } }

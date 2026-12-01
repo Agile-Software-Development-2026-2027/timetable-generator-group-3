@@ -83,6 +83,33 @@ export function getCourseColors(courseId) {
 }
 
 
+// Read-only calendars show back-to-back sessions of the same course, in the same
+// room and with the same teachers, as one block: 10:00–11:30 and 11:30–13:00
+// become 10:00–13:00. `session_ids` keeps the ids of the sessions in the block.
+export function mergeBackToBackSessions(sessions) {
+  const keyOf = (session) => [
+    session.course_id, session.weekday, session.room_id ?? session.room_code ?? "",
+    [...(session.teacher_names ?? [])].sort().join("|"),
+  ].join("/");
+  const sorted = [...sessions].sort((a, b) => a.weekday - b.weekday
+    || a.start_time.localeCompare(b.start_time) || a.id - b.id);
+  const merged = [];
+  const lastByKey = new Map();
+  for (const session of sorted) {
+    const key = keyOf(session);
+    const previous = lastByKey.get(key);
+    if (previous && previous.end_time === session.start_time) {
+      previous.end_time = session.end_time;
+      previous.session_ids.push(session.id);
+      continue;
+    }
+    const block = { ...session, session_ids: [session.id] };
+    merged.push(block);
+    lastByKey.set(key, block);
+  }
+  return merged;
+}
+
 // KAN-21: minimum travel time for a student group changing rooms.
 export const ROOM_TRANSITION_MINUTES = 15;
 

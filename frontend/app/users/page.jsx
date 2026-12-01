@@ -2,6 +2,7 @@
 
 import { Pencil, UserPlus, UserX } from "lucide-react";
 import { useEffect, useState } from "react";
+import { SkeletonRows } from "../components/loading.jsx";
 import { apiRequest } from "../../lib/api.js";
 import { AppNav, Notification, useNotification } from "../components/app-shell.jsx";
 import { useAuth } from "../components/auth-provider.jsx";
@@ -124,8 +125,7 @@ export default function UsersPage() {
     <AppNav current="/users" />
     <main className="container degrees-main py-4">
       <header className="degrees-heading mb-3">
-        <p className="eyebrow mb-2">ACCESS</p>
-        <h1 className="display-5 fw-semibold mb-1">Users</h1>
+        <h1 className="display-5 fw-medium mb-1">Users</h1>
         <p className="text-secondary mb-0">Invite people and link each account to its teacher or student record.</p>
       </header>
       <Notification notification={notification} onClose={() => notify(null)} />
@@ -168,9 +168,9 @@ export default function UsersPage() {
                     onClick={() => setDeactivateTarget(user)}><UserX size={14} aria-hidden="true" /></button>
                 </div></td>
               </tr>)}
-              {!rows.length && <tr><td colSpan="5" className="room-table-message">
-                {loadState === "loading" ? "Loading accounts..." :
-                  loadState === "error" ? loadError :
+              {loadState === "loading" && <SkeletonRows columns={5} label="Loading accounts..." />}
+              {!rows.length && loadState !== "loading" && <tr><td colSpan="5" className="room-table-message">
+                {loadState === "error" ? loadError :
                   search || roleFilter ? "No matching accounts" : "No accounts yet"}
               </td></tr>}
             </tbody>

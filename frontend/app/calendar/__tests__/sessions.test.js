@@ -7,6 +7,7 @@ import {
   SESSION_PAGE_SIZE,
   fetchAllSessions,
   detectSessionConflicts,
+  mergeBackToBackSessions,
 } from "../sessions.mjs";
 
 const sessions = (count, start = 1) => Array.from({ length: count }, (_, index) => ({ id: start + index }));
@@ -414,4 +415,42 @@ it("handles the sub-minute transition boundary", () => {
   expect(
     detectSessionConflicts([first, fixed], courses).size
   ).toBe(0);
+});
+
+describe("mergeBackToBackSessions", () => {
+  const session = (id, start, end, extra = {}) => ({
+    id, course_id: 1, weekday: 0, room_id: 5, room_code: "MT1",
+    teacher_names: ["Mario Alviano"], start_time: start, end_time: end, ...extra,
+  });
+
+  it("joins back-to-back sessions of the same course, room and teachers", () => {
+    const merged = mergeBackToBackSessions([
+      session(2, "11:30:00", "13:00:00"),
+      session(1, "10:00:00", "11:30:00"),
+      session(3, "13:00:00", "14:30:00"),
+    ]);
+
+    expect(merged).toHaveLength(1);
+    expect(merged[0]).toMatchObject({ id: 1, start_time: "10:00:00", end_time: "14:30:00",
+      session_ids: [1, 2, 3] });
+  });
+
+  it("keeps sessions apart when there is a gap or something differs", () => {
+    const merged = mergeBackToBackSessions([
+      session(1, "10:00:00", "11:30:00"),
+      session(2, "12:00:00", "13:00:00"),
+      session(3, "13:00:00", "14:00:00", { room_id: 6, room_code: "MT2" }),
+      session(4, "14:00:00", "15:00:00", { room_id: 6, room_code: "MT2", course_id: 2 }),
+      session(5, "11:30:00", "12:00:00", { weekday: 1 }),
+    ]);
+
+    expect(merged.map((block) => block.session_ids)).toEqual([[1], [2], [3], [4], [5]]);
+  });
+
+  it("does not change the sessions it is given", () => {
+    const first = session(1, "10:00:00", "11:30:00");
+    mergeBackToBackSessions([first, session(2, "11:30:00", "13:00:00")]);
+
+    expect(first.end_time).toBe("11:30:00");
+  });
 });

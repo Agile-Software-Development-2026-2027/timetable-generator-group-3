@@ -57,11 +57,25 @@ export async function fetchStudentSessions(request = apiRequest) {
   }
 }
 
+// When each course the student could still add meets, in the published timetable.
+export async function fetchAvailableCourseSessions(request = apiRequest) {
+  const sessions = await request(`${STUDENT_PATH}/available-courses/sessions`);
+
+  if (!Array.isArray(sessions)) {
+    throw new Error("Invalid elective schedule response.");
+  }
+
+  return sessions;
+}
+
 export async function fetchStudentTimetableData(request = apiRequest) {
-  const [sessions, publication] = await Promise.all([
+  // The course list gives each session's semester, for the semester tabs. Without
+  // it the calendar still works and shows every class at once.
+  const [sessions, publication, courses] = await Promise.all([
     fetchStudentSessions(request),
     fetchStudentPublicationStatus(request),
+    Promise.resolve().then(() => request("/courses")).catch(() => []),
   ]);
 
-  return { sessions, publication };
+  return { sessions, publication, courses: Array.isArray(courses) ? courses : [] };
 }

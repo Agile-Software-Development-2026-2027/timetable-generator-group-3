@@ -10,7 +10,7 @@ from sqlalchemy.orm import Session
 from app.auth import get_current_student
 from app.database import get_session
 from app.models import Course, Student
-from app.student_courses import list_student_courses, student_course_ids_query
+from app.student_courses import available_course_filter, list_student_courses
 from app.student_enrollments import add_extra_enrollment, remove_extra_enrollment
 from app.student_schemas import (
     AvailableCourseView,
@@ -20,6 +20,7 @@ from app.student_schemas import (
 )
 from app.student_timetable import (
     has_student_timetable_publication,
+    list_available_course_sessions,
     list_student_published_sessions,
 )
 from app.timetable import DEFAULT_PAGE_SIZE, MAX_PAGE_SIZE, SessionView
@@ -59,13 +60,22 @@ def read_available_courses(
 ) -> list[AvailableCourseView]:
     query = (
         select(Course)
-        .where(Course.id.not_in(student_course_ids_query(student)))
+        .where(available_course_filter(student))
         .order_by(Course.name, Course.id)
     )
     return [
         AvailableCourseView.model_validate(course)
         for course in session.scalars(query).all()
     ]
+
+
+@router.get("/available-courses/sessions", response_model=list[SessionView])
+def read_available_course_sessions(
+    session: Database,
+    student: CurrentStudent,
+) -> list[SessionView]:
+    """When each course the student could add meets, in the published timetable."""
+    return list_available_course_sessions(session, student)
 
 
 @router.post("/enrollments", response_model=EnrollmentView, status_code=201)

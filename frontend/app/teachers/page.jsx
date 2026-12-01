@@ -3,6 +3,7 @@
 import { BookOpen, Pencil, Trash2 } from "lucide-react";
 
 import { useEffect, useRef, useState } from "react";
+import { SkeletonRows } from "../components/loading.jsx";
 import { AppNav, Notification, useNotification } from "../components/app-shell.jsx";
 import WorkloadPreferencesForm from "../components/workload-preferences-form.jsx";
 import TeacherAvailabilityForm from "../components/teacher-availability-form.jsx";
@@ -122,8 +123,7 @@ export default function TeachersPage() {
     <AppNav current="/teachers" />
     <main className="container degrees-main py-4">
       <header className="degrees-heading mb-3">
-        <p className="eyebrow mb-2">ACADEMIC PLANNING</p>
-        <h1 className="display-5 fw-semibold mb-1">Teachers</h1>
+        <h1 className="display-5 fw-medium mb-1">Teachers</h1>
         <p className="text-secondary mb-0">Register teachers and assign them to the courses they teach.</p>
       </header>
       <Notification notification={notification} onClose={() => notify(null)} />
@@ -187,8 +187,8 @@ export default function TeachersPage() {
                   <button type="button" className="btn btn-delete" title="Delete" aria-label={`Delete ${teacher.name}`} onClick={() => setDeleteTarget(teacher)}><Trash2 size={14} aria-hidden="true" /></button>
                 </div></td>
               </tr>)}
-              {!rows.length && <tr><td colSpan="4" className="room-table-message">
-                {loadState === "loading" && <p className="text-secondary mb-0">Loading teachers…</p>}
+              {loadState === "loading" && <SkeletonRows columns={4} label="Loading teachers…" />}
+              {!rows.length && loadState !== "loading" && <tr><td colSpan="4" className="room-table-message">
                 {loadState === "error" && <p className="fw-semibold mb-0">Teachers could not be loaded. Check that the API is running.</p>}
                 {loadState === "ready" && <p className="fw-semibold mb-0">{search.trim() ? "No teachers match your search" : "No teachers yet"}</p>}
               </td></tr>}
@@ -254,7 +254,7 @@ export default function TeachersPage() {
 
       {deleteTarget && <div className="delete-modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="delete-teacher-title">
         <div className="delete-modal delete-modal-wide">
-          <p className="eyebrow mb-1">CONFIRM ACTION</p>
+          <p className="eyebrow mb-1">Confirm action</p>
           <h3 id="delete-teacher-title" className="h5 mb-2">Delete teacher?</h3>
           <p className="delete-modal-text">This will permanently remove <strong>{deleteTarget.name}</strong>.</p>
           {deleteTarget.course_count > 0 && <p className="delete-modal-warning" role="alert">

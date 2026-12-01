@@ -6,6 +6,7 @@ import { useAuth } from "../components/auth-provider.jsx";
 import { PublicationPanel } from "./publication-panel.jsx";
 import { PreflightPanel } from "./preflight-panel.jsx";
 import SessionDetailsDialog from "./session-details-dialog.jsx";
+import SessionCard from "./session-card.jsx";
 import { downloadTimetableCsv } from "./export-csv.mjs";
 import { apiRequest as request, fetchPreflightWarnings } from "../../lib/api.js";
 import FullCalendar from "@fullcalendar/react";
@@ -19,6 +20,7 @@ import {
   saveSessionChange,
   calendarEventChanges,
   fetchAllSessions,
+  getCourseColors,
   detectSessionConflicts,
   getCalendarVisibleRange,
   getCalendarWeekSettings,
@@ -758,6 +760,12 @@ export default function TimetablePage() {
       setGenerating(false);
     }
   }
+  // KAN-66: a version restored into the draft replaces the sessions on screen.
+  async function reloadAfterRestore() {
+    setSessions(await fetchAllSessions(request));
+    setPublicationRevision((value) => value + 1);
+  }
+
     async function clearTimetable() {
     if (!selectedDegreeId) {
       setScheduleError("Please select a degree programme first.");
@@ -900,6 +908,9 @@ export default function TimetablePage() {
     const startTime = item.start_time.slice(0, 5);
     const endTime = item.end_time.slice(0, 5);
     const timeRange = `${startTime}–${endTime}`;
+    // Each course has its own colour; a colour picked for one session wins.
+    const [courseBackground, courseColor] = getCourseColors(item.course_id);
+    const customColor = sessionColors[String(item.id)];
     return {
       id: String(item.id),
       title: `${courseName} Â· ${roomCode} Â· ${timeRange} Â· ${teacherNames}`,
@@ -915,6 +926,8 @@ export default function TimetablePage() {
         hasTeachers,
         timeRange,
         teacherNames,
+        background: customColor || courseBackground,
+        color: customColor ? readableTextColor(customColor) : courseColor,
       },
     };
   });
@@ -1072,6 +1085,7 @@ export default function TimetablePage() {
                 degreeId={selectedDegreeId}
                 degreeName={degreeName}
                 revision={publicationRevision}
+                onRestored={reloadAfterRestore}
               />
 
             </div>
@@ -1181,23 +1195,28 @@ export default function TimetablePage() {
           slotMaxTime={visibleRange.max} slotDuration={{
             minutes: slotConfig.block_minutes,
           }} slotHeaderInterval="01:00:00"
-          slotMinHeight={34} slotEventOverlap={false}
+          // About one pixel per minute, as on the student and teacher calendars.
+          slotMinHeight={Math.max(30, slotConfig.block_minutes || 0)} slotEventOverlap={false}
+          slotHeaderFormat={{ hour: "2-digit", minute: "2-digit", hour12: false }}
           eventClass="timetable-session-event" slotLaneClass="calendar-empty-slot"
           height="auto" nowIndicator
           eventContent={(info) => {
-            const { courseName, roomCode, hasRoom, timeRange, teacherNames, hasTeachers } = info.event.extendedProps;
-            const showTimeInCard = !["timeGridWeek", "timeGridDay"].includes(info.view?.type);
+            const { courseName, roomCode, hasRoom, timeRange, teacherNames, hasTeachers, background, color } =
+              info.event.extendedProps;
             const conflicts = info.event.extendedProps.conflicts ?? [];
             const hasConflicts = conflicts.length > 0;
             const conflictMessage = conflicts
               .map((conflict) => conflict.message)
               .join("\n");
 
-            return <div
-              className={`calendar-event-content${hasConflicts ? " calendar-event-conflict" : ""}`}
+            return <SessionCard
+              className={hasConflicts ? "calendar-event-conflict" : ""}
               title={hasConflicts ? conflictMessage : undefined}
-            >
-              {hasConflicts && (
+              courseName={courseName} timeRange={timeRange}
+              roomCode={hasRoom ? roomCode : null} teacherNames={hasTeachers ? teacherNames : null}
+              background={background} color={color}
+              fullDetails={!["timeGridWeek", "timeGridDay"].includes(info.view?.type)}
+              before={hasConflicts && (
                 <span
                   className="calendar-conflict-warning calendar-event-title"
                   title={conflictMessage}
@@ -1207,27 +1226,7 @@ export default function TimetablePage() {
                   {" Scheduling conflict"}
                 </span>
               )}
-              <strong className="calendar-event-title" title={courseName}>{courseName}</strong>
-              {hasRoom && <span className="calendar-event-detail" title={roomCode}>
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"
-                  strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                  <path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z" />
-                  <circle cx="12" cy="10" r="2.5" />
-                </svg>
-                <span>{roomCode}</span>
-              </span>}
-              {showTimeInCard && <span className="calendar-event-detail" title={timeRange}>
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"
-                  strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                  <circle cx="12" cy="12" r="9" />
-                  <path d="M12 7v5l3 2" />
-                </svg>
-                <span>{timeRange}</span>
-              </span>}
-              {hasTeachers && <span className="calendar-event-teachers" title={teacherNames}>
-                {teacherNames}
-              </span>}
-            </div>;
+            />;
           }}
           editable={
             canEditSessions
@@ -1463,7 +1462,7 @@ export default function TimetablePage() {
               </svg>
             </span>
             <div className="generation-confirm-heading-copy">
-              <p className="eyebrow mb-1">FINAL REVIEW</p>
+              <p className="eyebrow mb-1">Final review</p>
               <h2 id="generation-confirmation-title" className="h5 mb-0">Generate a new timetable?</h2>
               <p className="generation-confirm-intro">Take a moment to review what will change.</p>
             </div>
@@ -1653,7 +1652,7 @@ export default function TimetablePage() {
             <span className="generation-loading-orbit generation-loading-orbit-three" />
             <span className="generation-loading-core">T</span>
           </div>
-          <p className="eyebrow mb-2">TIMETABLE GENERATION</p>
+          <p className="eyebrow mb-2">Timetable generation</p>
           <h2 id="generation-loading-title">Building your timetable</h2>
           <p id="generation-loading-description">
             Finding suitable times and rooms for <strong>{degreeName}</strong>.

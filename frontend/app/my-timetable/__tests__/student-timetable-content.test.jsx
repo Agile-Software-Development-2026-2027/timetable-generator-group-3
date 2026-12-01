@@ -17,8 +17,8 @@ function makeData(overrides = {}) {
   };
 }
 
-function Calendar({ sessions }) {
-  return <section aria-label="Calendar">
+function Calendar({ sessions, published }) {
+  return <section aria-label="Calendar" data-published={String(published)}>
     {sessions.map((row) => <p key={row.id}>{row.course_name} class</p>)}
   </section>;
 }
@@ -48,10 +48,10 @@ function setup(overrides = {}) {
 }
 
 describe("Student timetable content", () => {
-  it("uses the KAN-75 loading card design", () => {
+  it("shows a placeholder week while the timetable loads", () => {
     setup({ loadData: vi.fn(() => new Promise(() => {})) });
 
-    expect(screen.getByRole("status")).toHaveClass("slot-card");
+    expect(screen.getByRole("status")).toHaveClass("calendar-skeleton");
     expect(screen.getByRole("status")).toHaveTextContent(
       "Loading your timetable..."
     );
@@ -254,7 +254,7 @@ describe("Separated Student pages", () => {
     expect(await screen.findByText("Databases class"))
       .toBeInTheDocument();
 
-    expect(screen.getByText("Published")).toBeInTheDocument();
+    expect(screen.getByLabelText("Calendar")).toHaveAttribute("data-published", "true");
     expect(screen.queryByLabelText("Courses"))
       .not.toBeInTheDocument();
   });

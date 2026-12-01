@@ -3,10 +3,12 @@
 import { useEffect, useState } from "react";
 import FullCalendar from "@fullcalendar/react";
 import SessionDetailsDialog from "../calendar/session-details-dialog.jsx";
+import SessionCard from "../calendar/session-card.jsx";
 import timeGridPlugin from "@fullcalendar/react/timegrid";
 import listPlugin from "@fullcalendar/react/list";
 import breezyThemePlugin from "@fullcalendar/react/themes/breezy";
 import { apiRequest } from "../../lib/api.js";
+import { CalendarSkeleton } from "../components/loading.jsx";
 import {
   DEFAULT_SLOT_CONFIG, SESSION_PAGE_SIZE, getCalendarVisibleRange, getCalendarTimeRange, getCalendarWeekSettings,
 } from "../calendar/sessions.mjs";
@@ -14,6 +16,9 @@ import { PREFERENCE_LABELS, eventsFromSessions, sessionsBySemester } from "./sch
 
 // List view day headers: level 0 is the weekday name, level 1 the date. Hide the
 // date, and style every weekday the same, so "today" gets no highlight either.
+// 24-hour labels, as the timetable is read in Italy.
+const HOUR_LABEL = { hour: "2-digit", minute: "2-digit", hour12: false };
+
 export function listDayHeaderClass(arg) {
   return arg.level > 0 ? "d-none" : "schedule-list-day";
 }
@@ -67,7 +72,11 @@ export default function TeacherSchedule({ teacherId, preferencesRevision = 0 }) 
   if (error) {
     return <div className="alert alert-warning timetable-alert" role="alert">Could not load your schedule: {error}</div>;
   }
-  if (sessions === null) return <p className="text-secondary" role="status">Loading your schedule…</p>;
+  if (sessions === null) {
+    return <section className="card campus-card timetable-card teacher-schedule" aria-label="My weekly classes">
+      <CalendarSkeleton label="Loading your schedule…" />
+    </section>;
+  }
   if (!sessions.length) {
     return <div className="empty-calendar mb-3">
       <span className="empty-calendar-icon" aria-hidden="true">{"▦"}</span>
@@ -85,8 +94,8 @@ export default function TeacherSchedule({ teacherId, preferencesRevision = 0 }) 
   const current = semesters.find((group) => group.semester === selectedSemester) ?? semesters[0];
   const currentSessions = current?.sessions ?? sessions;
 
-  return <section className="card campus-card timetable-card teacher-schedule" aria-label="My weekly classes">
-    <div className="timetable-calendar-heading">
+  return <section className="card campus-card timetable-card teacher-schedule personal-calendar" aria-label="My weekly classes">
+    <div className="timetable-calendar-heading personal-calendar-heading">
       <div>
         <h2>Weekly timetable</h2>
         <p>Your scheduled classes and rooms.</p>
@@ -110,26 +119,24 @@ export default function TeacherSchedule({ teacherId, preferencesRevision = 0 }) 
       initialView="timeGridWeek" firstDay={firstDay} hiddenDays={hiddenDays}
       headerToolbar={{ left: "", center: "", right: "timeGridWeek,listWeek" }}
       dayHeaderFormat={{ weekday: "long" }} listDayFormat={{ weekday: "long" }}
+      slotHeaderFormat={HOUR_LABEL} eventTimeFormat={HOUR_LABEL}
       listDayHeaderInnerClass={listDayHeaderClass}
       events={eventsFromSessions(currentSessions, entries)} allDaySlot={false}
       slotMinTime={slotMinTime} slotMaxTime={slotMaxTime} slotDuration="00:30:00"
       slotHeaderInterval="01:00:00" slotMinHeight={34} slotEventOverlap={false}
       editable={false} selectable={false} eventStartEditable={false} eventDurationEditable={false}
-      eventClass="timetable-session-event" slotLaneClass="calendar-empty-slot" height="auto" nowIndicator
+      eventClass="timetable-session-event" slotLaneClass="calendar-empty-slot" height="auto"
       eventClick={(info) => setSelectedSession(info.event.extendedProps.session)}
       eventInteractive
       eventContent={(info) => {
         const { courseName, roomCode, teacherNames, timeRange, preference, background, color } = info.event.extendedProps;
-        return <div className="calendar-event-content course-color-event"
-          style={{ "--course-background": background, "--course-color": color }}>
-          <strong className="calendar-event-title" title={courseName}>{courseName}</strong>
-          <span className="calendar-event-detail">{timeRange}</span>
-          <span className="calendar-event-detail">{roomCode}</span>
-          <span className="calendar-event-teachers">{teacherNames}</span>
+        return <SessionCard courseName={courseName} timeRange={timeRange} roomCode={roomCode}
+          teacherNames={teacherNames} background={background} color={color} className="course-color-event"
+          fullDetails={info.view?.type?.startsWith("list")}>
           {preference && <span className={`schedule-preference schedule-preference-${preference}`}>
             <span aria-hidden="true">{preference === "full" ? "★ " : "☆ "}</span>{PREFERENCE_LABELS[preference]}
           </span>}
-        </div>;
+        </SessionCard>;
       }} />
     {selectedSession && (
       <SessionDetailsDialog

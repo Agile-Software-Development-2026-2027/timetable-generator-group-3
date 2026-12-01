@@ -16,105 +16,38 @@ vi.mock("../teacher-schedule.jsx", () => ({
   default: ({ teacherId }) => <div data-testid="teacher-schedule">{teacherId}</div>,
 }));
 
-vi.mock("../availability-grid.jsx", () => ({
-  default: ({ teacherId }) => <div data-testid="availability-grid">{teacherId}</div>,
-  useLeaveWarning: () => {},
-}));
-
-vi.mock("../../components/workload-preferences-form.jsx", () => ({
-  default: ({ teacherId }) => (
-    <div data-testid="workload-form">{teacherId}</div>
-  ),
-}));
-
-describe("MySchedulePage - KAN-72", () => {
+describe("MySchedulePage - KAN-58", () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    useAuth.mockReturnValue({
-      status: "signed-in",
-      role: "teacher",
-      me: { teacher_id: 45 },
-    });
+    useAuth.mockReturnValue({ status: "signed-in", role: "teacher", me: { teacher_id: 45 } });
   });
 
   afterEach(cleanup);
 
-  it("shows the schedule, then the availability grid, then the workload form", () => {
+  it("shows only the teacher's weekly schedule", () => {
     render(<MySchedulePage />);
 
     expect(screen.getByRole("heading", { name: "My schedule" })).toBeTruthy();
-    expect(screen.queryByText("Coming soon")).toBeNull();
     expect(screen.getByTestId("navigation").textContent).toBe("/my-schedule");
-    const order = ["teacher-schedule", "availability-grid", "workload-form"]
-      .map((id) => screen.getByTestId(id));
-    expect(order.map((element) => element.textContent)).toEqual(["45", "45", "45"]);
-    expect(order[0].compareDocumentPosition(order[1]) & window.Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(order[1].compareDocumentPosition(order[2]) & window.Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(screen.getByTestId("teacher-schedule").textContent).toBe("45");
   });
 
-  it("passes the authenticated teacher ID to the workload form", () => {
+  it.each([null, undefined, 0, -1, 2.5, "45"])("says the account is not linked for teacher ID %s", (teacherId) => {
+    useAuth.mockReturnValue({ status: "signed-in", role: "teacher", me: { teacher_id: teacherId } });
+
     render(<MySchedulePage />);
 
-    expect(screen.getByTestId("workload-form").textContent).toBe("45");
+    expect(screen.queryByTestId("teacher-schedule")).toBeNull();
+    expect(screen.getByRole("alert").textContent).toContain("Your account is not linked to a teacher record.");
   });
 
-  it("uses the current teacher ID when the account changes", () => {
-    const { rerender } = render(<MySchedulePage />);
+  it.each([["director"], ["student"]])("shows nothing to a %s", (role) => {
+    useAuth.mockReturnValue({ status: "signed-in", role, me: { teacher_id: 45 } });
 
-    useAuth.mockReturnValue({
-      status: "signed-in",
-      role: "teacher",
-      me: { teacher_id: 87 },
-    });
+    render(<MySchedulePage />);
 
-    rerender(<MySchedulePage />);
-
-    expect(screen.getByTestId("workload-form").textContent).toBe("87");
+    expect(screen.queryByTestId("teacher-schedule")).toBeNull();
   });
-
-  it.each([null, undefined, 0, -1, 2.5, "45"])(
-    "does not render the form for invalid teacher ID %s",
-    (teacherId) => {
-      useAuth.mockReturnValue({
-        status: "signed-in",
-        role: "teacher",
-        me: { teacher_id: teacherId },
-      });
-
-      render(<MySchedulePage />);
-
-      expect(screen.queryByTestId("workload-form")).toBeNull();
-      expect(screen.getByRole("alert").textContent).toContain(
-        "Your account is not linked to a teacher record."
-      );
-    }
-  );
-
-  it.each(["director", "student"])(
-    "does not render the workload form for role %s",
-    (role) => {
-      useAuth.mockReturnValue({
-        status: "signed-in",
-        role,
-        me: { teacher_id: 45 },
-      });
-
-      render(<MySchedulePage />);
-
-      expect(screen.queryByTestId("workload-form")).toBeNull();
-    }
-  );
-
-  it.each(["loading", "signed-out"])(
-    "does not render the form when authentication is %s",
-    (status) => {
-      useAuth.mockReturnValue({ status });
-
-      render(<MySchedulePage />);
-
-      expect(screen.queryByTestId("workload-form")).toBeNull();
-    }
-  );
 });
 
 describe("MySchedulePage access - KAN-58", () => {

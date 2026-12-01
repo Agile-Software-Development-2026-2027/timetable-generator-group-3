@@ -4,13 +4,14 @@ import Link from "next/link";
 import Image from "next/image";
 import { useEffect, useState } from "react";
 import { homeFor, navLinksFor } from "../../lib/auth-rules.js";
-import { ArrowDownToLine, BookOpen, Building2, CalendarDays, ChevronRight, GraduationCap, LayoutDashboard, LogOut, Menu, School, Settings2, UserCog, Users, X } from "lucide-react";
+import { ArrowDownToLine, BookOpen, Building2, CalendarDays, ChevronRight, Clock, GraduationCap, LayoutDashboard, LogOut, Menu, School, Settings2, UserCog, Users, X } from "lucide-react";
 import { useAuth } from "./auth-provider.jsx";
+import { ActivityBar } from "./loading.jsx";
 
 const NAV_ICONS = {
   "/": School, "/rooms": Building2, "/teachers": Users, "/students": GraduationCap, "/courses": BookOpen,
   "/data-loader": ArrowDownToLine, "/calendar": CalendarDays, "/settings": Settings2,
-  "/my-schedule": CalendarDays, "/my-timetable": CalendarDays, "/my-courses": GraduationCap, "/users": UserCog,
+  "/my-schedule": CalendarDays, "/my-availability": Clock, "/my-timetable": CalendarDays, "/my-courses": GraduationCap, "/users": UserCog,
 };
 
 const ROLE_LABELS = { director: "Programme director", teacher: "Teacher", student: "Student" };
@@ -38,7 +39,7 @@ export function AppNav({ current }) {
           <button type="button" className="mobile-close" aria-label="Close navigation" onClick={() => setOpen(false)}><X size={20} /></button>
         </div>
         {links.length > 0 && <>
-          <div className="workspace-label">{role === "director" ? "MANAGEMENT" : "YOUR SPACE"}</div>
+          <div className="workspace-label">{role === "director" ? "Management" : "Your space"}</div>
           <div className="side-nav">
             {links.map(([href, label]) => {
               const Icon = NAV_ICONS[href] ?? LayoutDashboard;
@@ -64,6 +65,7 @@ export function AppNav({ current }) {
       <button type="button" className="mobile-menu" aria-label="Open navigation" onClick={() => setOpen(true)}><Menu size={20} /></button>
       <div className="breadcrumb">Workspace <ChevronRight size={14} aria-hidden="true" /><strong>{currentLabel ?? "Timetable Generator"}</strong></div>
       {role && <div className="topbar-right"><span className="role-chip"><span className="role-dot" />{ROLE_LABELS[role]}</span></div>}
+      <ActivityBar />
     </header>
   </>;
 }

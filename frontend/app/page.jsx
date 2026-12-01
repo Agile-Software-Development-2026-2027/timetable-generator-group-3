@@ -3,6 +3,7 @@
 import { Pencil, Trash2 } from "lucide-react";
 
 import { Fragment, useEffect, useState } from "react";
+import { SkeletonRows } from "./components/loading.jsx";
 import { pageNumbers, pageSizes, paginate } from "./rooms/room-table.mjs";
 import { AppNav } from "./components/app-shell";
 import { apiRequest as request } from "../lib/api.js";
@@ -19,6 +20,7 @@ function ActionIcon({ name }) {
 
 export default function DegreesPage() {
   const [degrees, setDegrees] = useState([]);
+  const [loaded, setLoaded] = useState(false);
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(pageSizes[0]);
   const [selected, setSelected] = useState(null);
@@ -43,7 +45,9 @@ export default function DegreesPage() {
     if (selectedId) setSelected(await request(`/degrees/${selectedId}`));
   }
 
-  useEffect(() => { refresh().catch((error) => showNotification(error.message)); }, []);
+  useEffect(() => {
+    refresh().catch((error) => showNotification(error.message)).finally(() => setLoaded(true));
+  }, []);
 
   async function submit(event) {
     event.preventDefault();
@@ -142,9 +146,8 @@ export default function DegreesPage() {
     <AppNav current="/" />
     <main className="container degrees-main py-4">
       <header className="degrees-heading mb-3">
-        <p className="eyebrow mb-2">ACADEMIC PLANNING</p>
         <div className="page-title-row">
-          <h1 className="display-5 fw-semibold mb-1">Degree programmes</h1>
+          <h1 className="display-5 fw-medium mb-1">Degree programmes</h1>
         </div>
         <p className="text-secondary mb-0">Manage degree programmes and academic structures.</p>
       </header>
@@ -202,7 +205,7 @@ export default function DegreesPage() {
                         <tr className="degree-structure-row">
                           <td colSpan="4">
                             <div className="degree-details-inline" id={`degree-structure-${degree.id}`}>
-                              <p className="eyebrow mb-2">PROGRAMME STRUCTURE</p>
+                              <p className="eyebrow mb-2">Programme structure</p>
                               <div className="degree-years-inline">
                                 {selected.years.map((year) => (
                                   <section className="degree-year-inline" key={year.id}>
@@ -227,7 +230,8 @@ export default function DegreesPage() {
                       )}
                     </Fragment>
                   ))}
-                  {!degrees.length && (
+                  {!loaded && <SkeletonRows columns={4} label="Loading degree programmes…" />}
+                  {loaded && !degrees.length && (
                     <tr>
                       <td colSpan="4" className="room-table-message">
                         <p className="fw-semibold mb-1">No degree programmes yet</p>
@@ -274,7 +278,7 @@ export default function DegreesPage() {
         <section className="degree-form-modal">
           <div className="degree-form-modal-header">
             <div>
-              <p className="eyebrow mb-1">{editing ? "UPDATE PROGRAMME" : "GET STARTED"}</p>
+              <p className="eyebrow mb-1">{editing ? "Update programme" : "Get started"}</p>
               <h2 id="degree-form-title" className="h4 mb-0">{editing ? "Edit degree" : "Create a degree"}</h2>
             </div>
             <button type="button" className="degree-modal-close" aria-label="Close form" onClick={cancelEdit}>×</button>
@@ -313,7 +317,7 @@ export default function DegreesPage() {
       {deleteTarget && <div className="delete-modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="delete-degree-title">
         <div className="delete-modal">
           <div className="delete-modal-header">
-              <p className="eyebrow mb-1">CONFIRM ACTION</p>
+              <p className="eyebrow mb-1">Confirm action</p>
               <h3 id="delete-degree-title" className="h5 mb-0">Delete degree?</h3>
           </div>
           <p className="delete-modal-text">This will permanently remove <strong>{deleteTarget.name}</strong> from the catalogue.</p>

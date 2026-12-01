@@ -6,7 +6,7 @@ const BACKOFFICE_PATHS = ["/", "/rooms", "/courses", "/calendar", "/settings", "
 
 const ROLE_PATHS = {
   director: BACKOFFICE_PATHS,
-  teacher: ["/my-schedule"],
+  teacher: ["/my-schedule", "/my-availability"],
   student: ["/my-timetable", "/my-courses"],
 };
 
@@ -14,7 +14,7 @@ const ROLE_PATHS = {
 // order, so buttons never shift or disappear when navigating.
 export const NAV_LINKS_BY_ROLE = {
   director: [["/", "Degree programmes"], ["/rooms", "Rooms"], ["/teachers", "Teachers"], ["/students", "Students"], ["/courses", "Courses"], ["/data-loader", "Data Loader"], ["/calendar", "Open timetable"], ["/settings", "Slot configuration"], ["/users", "Users"]],
-  teacher: [["/my-schedule", "My schedule"]],
+  teacher: [["/my-schedule", "My schedule"], ["/my-availability", "My availability"]],
   student: [["/my-timetable", "My timetable"], ["/my-courses", "My courses"]],
 };
 

@@ -38,9 +38,9 @@ export default function SetPasswordPage() {
   }
 
   const hasSession = auth.status !== "signed-out";
-  return <AuthLayout eyebrow="WELCOME TO UNICAL" headline={<>Your next<br />chapter starts here.</>}
+  return <AuthLayout eyebrow="Welcome to Unical" headline={<>Your next<br />chapter starts here.</>}
     tagline="Create a secure password to activate your timetable account." icon={<KeyRound size={22} />}>
-    <div className="eyebrow">ACCOUNT SETUP</div>
+    <div className="eyebrow">Account setup</div>
     <h2 id="set-password-title">Set your password</h2>
     {!hasSession ? <>
       <p className="login-notice" role="status">

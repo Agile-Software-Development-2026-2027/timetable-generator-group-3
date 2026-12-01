@@ -2,7 +2,9 @@
 
 import { useEffect, useRef, useState } from "react";
 import { AppNav } from "../components/app-shell.jsx";
+import { CalendarSkeleton, LoadingText } from "../components/loading.jsx";
 import { useAuth } from "../components/auth-provider.jsx";
+import { CoursesSkeleton } from "./my-courses-panel.jsx";
 
 export default function StudentTimetableContent({
   Calendar,
@@ -104,7 +106,9 @@ export default function StudentTimetableContent({
       )}
 
       {loading && (
-        <p role="status" className="slot-card mb-3 py-3 text-secondary">Loading your {view === "courses" ? "courses" : "timetable"}...</p>
+        view === "courses"
+          ? <CoursesSkeleton />
+          : <section className="card campus-card timetable-card mb-3"><CalendarSkeleton label="Loading your timetable..." /></section>
       )}
 
       {data && (
@@ -112,6 +116,8 @@ export default function StudentTimetableContent({
           {showCourses && <CoursesPanel
             courses={data.courses}
             availableCourses={data.availableCourses}
+            mySessions={data.mySessions ?? []}
+            publishedSessions={data.publishedSessions ?? []}
             loading={loading}
             onAdd={(courseId) => updateEnrollment(addCourse, courseId)}
             onRemove={(courseId) => updateEnrollment(removeCourse, courseId)}
@@ -119,38 +125,15 @@ export default function StudentTimetableContent({
 
           {showCalendar && !loading && (
             <>
-              {view === "timetable" && (
-                <section
-                  className="room-table-panel mb-3"
-                  aria-label="Timetable publication"
-                >
-                  <div className="d-flex flex-wrap align-items-center justify-content-between gap-3 p-3">
-                    <div>
-                      <h2 className="slot-section-title mb-1">
-                        Personal timetable
-                      </h2>
-                      <p className="text-secondary small mb-0">
-                        {data.sessions?.length ?? 0} scheduled classes
-                      </p>
-                    </div>
-                    <span
-                      className={`badge ${
-                        isPublished
-                          ? "bg-success-subtle text-success-emphasis"
-                          : "bg-warning-subtle text-warning-emphasis"
-                      }`}
-                    >
-                      {isPublished ? "Published" : "Unpublished"}
-                    </span>
-                  </div>
-                </section>
-              )}
               {!isPublished && (
-                <p role="status" className="slot-card mb-3 py-3 text-secondary">
-                  {hasSessions
-                    ? "Your degree timetable is not published yet."
-                    : "No timetable published yet."}
-                </p>
+                <div className="personal-calendar-notice mb-3">
+                  <p role="status" className="slot-card mb-0 py-3 text-secondary">
+                    {hasSessions
+                      ? "Your degree timetable is not published yet."
+                      : "No timetable published yet."}
+                  </p>
+                  {!hasSessions && <span className="personal-calendar-badge is-draft">Unpublished</span>}
+                </div>
               )}
 
               {isPublished && !hasSessions && (
@@ -160,7 +143,7 @@ export default function StudentTimetableContent({
               )}
 
               {(isPublished || hasSessions) && (
-                <Calendar sessions={data.sessions} />
+                <Calendar sessions={data.sessions} courses={data.courses ?? []} published={isPublished} />
               )}
             </>
           )}
@@ -193,11 +176,8 @@ export function StudentPage({
 
       <main className="container degrees-main py-4">
         <header className="degrees-heading mb-3">
-          <p className="eyebrow mb-2">
-            UNIVERSITY OF CALABRIA / TIMETABLE
-          </p>
 
-          <h1 className="display-5 fw-semibold mb-1">
+          <h1 className="display-5 fw-medium mb-1">
             {title}
           </h1>
 
@@ -208,7 +188,7 @@ export function StudentPage({
 
         {auth.status === "loading" ? (
           <p className="slot-card py-3" role="status">
-            Checking your session...
+            <LoadingText>Checking your session...</LoadingText>
           </p>
         ) : canAccess ? (
           <StudentTimetableContent

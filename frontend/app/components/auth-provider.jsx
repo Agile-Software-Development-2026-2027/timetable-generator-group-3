@@ -4,6 +4,7 @@ import { createContext, useContext, useEffect, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { supabase } from "../../lib/supabase.js";
 import { apiRequest } from "../../lib/api.js";
+import { PageLoader } from "./loading.jsx";
 import { LOGIN_PATH, SET_PASSWORD_PATH, redirectFor } from "../../lib/auth-rules.js";
 
 // Without a provider (e.g. a page rendered on its own in a test) nobody is signed in.
@@ -92,7 +93,7 @@ export function AuthProvider({ children }) {
   const isAuthPage = pathname === LOGIN_PATH || pathname === SET_PASSWORD_PATH;
   let content = children;
   if (auth.status === "loading" || target) {
-    content = <p className="auth-status text-secondary" role="status">Checking your session…</p>;
+    content = <PageLoader label="Checking your session…" />;
   } else if (auth.status === "error" && !isAuthPage) {
     content = <section className="auth-status room-table-panel" role="alert">
       <p className="fw-semibold mb-1">Your account could not be checked</p>

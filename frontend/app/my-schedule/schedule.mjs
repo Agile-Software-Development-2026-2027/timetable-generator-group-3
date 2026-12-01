@@ -1,6 +1,6 @@
 // KAN-58: the signed-in teacher's published sessions on a read-only calendar.
 
-import { getCourseColors } from "../calendar/sessions.mjs";
+import { getCourseColors, mergeBackToBackSessions } from "../calendar/sessions.mjs";
 
 const minutes = (text) => {
   const [hours, mins] = text.split(":").map(Number);
@@ -44,12 +44,10 @@ export function sessionsBySemester(sessions, courses) {
 export const PREFERENCE_LABELS = { full: "Preferred slot", partial: "Partly in a preferred slot" };
 
 export function eventsFromSessions(sessions, entries) {
-  return sessions.map((session) => {
+  return mergeBackToBackSessions(sessions).map((session) => {
     const timeRange = `${session.start_time.slice(0, 5)}–${session.end_time.slice(0, 5)}`;
     const roomCode = session.room_code || "Room not assigned";
-    const teacherNames = session.teacher_names?.length
-      ? session.teacher_names.join(", ")
-      : "Teacher not assigned";
+    const teacherNames = session.teacher_names?.length ? session.teacher_names.join(", ") : "";
     const [background, color] = getCourseColors(session.course_id);
     return {
       id: String(session.id),

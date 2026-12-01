@@ -4,7 +4,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.models import PublishedSession, Student, TimetablePublication
-from app.student_courses import student_course_ids_query
+from app.student_courses import available_course_filter, student_course_ids_query
 from app.timetable import (
     DEFAULT_PAGE_SIZE,
     MAX_PAGE_SIZE,
@@ -65,3 +65,24 @@ def list_student_published_sessions(
         session_view(record, degree_name)
         for record, degree_name in rows
     ], int(total or 0)
+
+
+def list_available_course_sessions(
+    session: Session,
+    student: Student,
+) -> list[SessionView]:
+    """Published sessions of the courses the student could still add.
+
+    Lets the student see when an elective meets, and whether it clashes with
+    their own week, before adding it.
+    """
+    rows = session.execute(
+        sessions_query(PublishedSession)
+        .where(available_course_filter(student))
+        .order_by(
+            PublishedSession.weekday,
+            PublishedSession.start_time,
+            PublishedSession.id,
+        )
+    )
+    return [session_view(record, degree_name) for record, degree_name in rows]

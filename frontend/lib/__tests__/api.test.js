@@ -4,6 +4,7 @@ const { getSession } = vi.hoisted(() => ({ getSession: vi.fn() }));
 vi.mock("../supabase.js", () => ({ supabase: { auth: { getSession } } }));
 
 import { API_URL, apiRequest } from "../api.js";
+import { subscribeToRequests } from "../request-activity.js";
 
 const reply = (body, status = 200) => Promise.resolve({
   ok: status < 400, status, json: () => (body === undefined ? Promise.reject(new SyntaxError("empty")) : Promise.resolve(body)),
@@ -122,5 +123,17 @@ describe("apiRequest", () => {
   it("falls back to the status when the body has no message", async () => {
     global.fetch = vi.fn(() => reply(undefined, 500));
     await expect(apiRequest("/rooms")).rejects.toMatchObject({ message: "Request failed (500).", status: 500 });
+  });
+});
+
+describe("request activity", () => {
+  it("counts a request while it is in flight, also when it fails", async () => {
+    const seen = [];
+    const stop = subscribeToRequests((pending) => seen.push(pending));
+    await apiRequest("/rooms");
+    global.fetch = vi.fn(() => reply({ detail: "Nope." }, 400));
+    await expect(apiRequest("/rooms")).rejects.toThrow("Nope.");
+    stop();
+    expect(seen).toEqual([0, 1, 0, 1, 0]);
   });
 });

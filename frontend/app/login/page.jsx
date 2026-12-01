@@ -40,9 +40,9 @@ export default function LoginPage() {
   }
 
   const notice = noticeFor(auth);
-  return <AuthLayout eyebrow="UNIVERSITY OF CALABRIA" headline={<>Make room<br />for what&apos;s next.</>}
+  return <AuthLayout eyebrow="University of Calabria" headline={<>Make room<br />for what&apos;s next.</>}
     tagline="A smarter way to plan the moments that make a semester." icon={<CalendarDays size={22} />}>
-    <div className="eyebrow">WELCOME BACK</div>
+    <div className="eyebrow">Welcome back</div>
     <h2 id="login-title">Log in to your account</h2>
     <p>Use the email and password of your account.</p>
     {notice && <p className="login-notice" role="status">{notice}</p>}

@@ -31,6 +31,16 @@ def student_course_ids_query(student: Student) -> Select:
     return select(Course.id).where(student_course_filter(student))
 
 
+def available_course_filter(student: Student):
+    """Courses the student can still add as an extra enrollment.
+
+    The same rule as add_extra_enrollment: not in their degree and year (those
+    are assigned) and not already enrolled. Both the list of available courses
+    and their published sessions use it, so they always agree.
+    """
+    return Course.id.not_in(student_course_ids_query(student))
+
+
 def list_student_courses(
     session: Session,
     student: Student,

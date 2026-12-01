@@ -7,7 +7,7 @@ import { AppNav, Notification, useNotification } from "../components/app-shell.j
 import WorkloadPreferencesForm from "../components/workload-preferences-form.jsx";
 import TeacherAvailabilityForm from "../components/teacher-availability-form.jsx";
 import { emptyTeacherForm, matches, request, teacherFormErrors, teacherFormFromTeacher, teacherPayload, toggleId } from "./teacher-form.mjs";
-import { pageNumbers, pageSizes, paginate } from "../rooms/room-table.mjs";
+import { pageSizes, paginate } from "../rooms/room-table.mjs";
 
 export default function TeachersPage() {
   const [teachers, setTeachers] = useState([]);
@@ -164,10 +164,7 @@ export default function TeachersPage() {
       )}
       <div className="d-flex align-items-center justify-content-between mb-3">
         <h2 className="h4 mb-0">Registered teachers</h2>
-        <div className="catalogue-header-actions">
-          <span className="catalogue-total">{rows.length} {search.trim() ? "matching" : "total"}</span>
-          <button type="button" className="btn btn-campus create-degree-button" onClick={() => openForm()}>Create teacher</button>
-        </div>
+        <button type="button" className="btn btn-campus create-degree-button" onClick={() => openForm()}>Create teacher</button>
       </div>
       <div className="room-table-panel">
         <div className="room-table-toolbar">
@@ -199,30 +196,15 @@ export default function TeachersPage() {
           </table>
         </div>
         {!!rows.length && <div className="room-table-footer">
-          <div className="room-page-size">
-            <span className="room-filters-label" id="teacher-page-size-label">Rows per page</span>
-            <div className="btn-group btn-group-sm" role="group" aria-labelledby="teacher-page-size-label">
-              {pageSizes.map((size) => (
-                <button type="button" key={size} className={`btn btn-page-size ${pageSize === size ? "is-active" : ""}`} aria-pressed={pageSize === size} onClick={() => { setPageSize(size); setPage(1); }}>{size}</button>
-              ))}
-            </div>
-          </div>
+          <label>Rows per page <select value={pageSize} className="form-select form-select-sm"
+            onChange={(e) => { setPageSize(Number(e.target.value)); setPage(1); }}>
+            {pageSizes.map((size) => <option key={size} value={size}>{size}</option>)}
+          </select></label>
           <p className="room-page-range" role="status">Showing {teacherPage.first}–{teacherPage.last} of {teacherPage.total} {teacherPage.total === 1 ? "teacher" : "teachers"}</p>
-          <nav aria-label="Teacher pages">
-            <ul className="pagination pagination-sm mb-0 room-pagination">
-              <li className={`page-item ${teacherPage.page === 1 ? "disabled" : ""}`}>
-                <button type="button" className="page-link" disabled={teacherPage.page === 1} onClick={() => setPage(teacherPage.page - 1)}>Previous</button>
-              </li>
-              {pageNumbers(teacherPage.page, teacherPage.pageCount).map((number, index) => (number === null
-                ? <li className="page-item disabled" key={`gap-${index}`}><span className="page-link" aria-hidden="true">…</span></li>
-                : <li className={`page-item ${number === teacherPage.page ? "active" : ""}`} key={number}>
-                  <button type="button" className="page-link" aria-label={`Page ${number}`} aria-current={number === teacherPage.page ? "page" : undefined} onClick={() => setPage(number)}>{number}</button>
-                </li>))}
-              <li className={`page-item ${teacherPage.page === teacherPage.pageCount ? "disabled" : ""}`}>
-                <button type="button" className="page-link" disabled={teacherPage.page === teacherPage.pageCount} onClick={() => setPage(teacherPage.page + 1)}>Next</button>
-              </li>
-            </ul>
-          </nav>
+          <div className="btn-group">
+            <button type="button" className="btn btn-light" disabled={teacherPage.page === 1} onClick={() => setPage(teacherPage.page - 1)}>Previous</button>
+            <button type="button" className="btn btn-light" disabled={teacherPage.page === teacherPage.pageCount} onClick={() => setPage(teacherPage.page + 1)}>Next</button>
+          </div>
         </div>}
       </div>
 

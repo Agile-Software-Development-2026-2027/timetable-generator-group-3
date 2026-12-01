@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import TeacherSchedule from "../teacher-schedule.jsx";
 import { eventsFromSessions, preferenceMatch, sessionsBySemester } from "../schedule.mjs";
 import { apiRequest } from "../../../lib/api.js";
@@ -10,9 +10,10 @@ vi.mock("@fullcalendar/react", () => ({
   default: (props) => {
     calendarProps = props;
     return <div data-testid="calendar-events">
-      {props.events.map((event) => <div key={event.id}>
+      {props.events.map((event) => <button type="button" key={event.id}
+        onClick={() => props.eventClick?.({ event })}>
         {props.eventContent({ event: { extendedProps: event.extendedProps } })}
-      </div>)}
+      </button>)}
     </div>;
   },
 }));
@@ -56,8 +57,13 @@ describe("preferenceMatch", () => {
   it("builds read-only calendar events with course, room and time", () => {
     const [event] = eventsFromSessions([algorithms], []);
     expect(event).toMatchObject({ daysOfWeek: [3], startTime: "14:00:00", endTime: "15:00:00" });
+    expect(event).toMatchObject({
+      backgroundColor: event.extendedProps.background,
+      borderColor: event.extendedProps.color,
+      textColor: event.extendedProps.color,
+    });
     expect(event.extendedProps).toMatchObject({ courseName: "Algorithms", roomCode: "Room not assigned",
-      timeRange: "14:00–15:00", preference: null });
+      teacherNames: "Teacher not assigned", timeRange: "14:00–15:00", preference: null });
   });
 });
 
@@ -118,6 +124,23 @@ describe("TeacherSchedule", () => {
     expect(calendar).toHaveTextContent("09:00–11:00");
     expect(calendarProps).toMatchObject({ editable: false, selectable: false });
     await waitFor(() => expect(calendar).toHaveTextContent("Preferred slot"));
+  });
+
+  it("opens the same session details dialog when a class is clicked", async () => {
+    mockApi([databases]);
+    render(<TeacherSchedule teacherId={45} />);
+
+    const eventButton = await screen.findByRole("button", { name: /Databases/ });
+    fireEvent.click(eventButton);
+
+    const dialog = await screen.findByRole("dialog");
+    expect(dialog).toHaveTextContent("Databases");
+    expect(dialog).toHaveTextContent("Monday");
+    expect(dialog).toHaveTextContent("09:00\u201311:00");
+    expect(dialog).toHaveTextContent("MT1");
+
+    fireEvent.click(within(dialog).getByRole("button", { name: "Close details" }));
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });
 
   it("says when nothing is published yet", async () => {

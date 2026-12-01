@@ -64,7 +64,7 @@
 .campus-app.calendar-page .timetable-card .timetable-session-event { border: 0; border-left: 3px solid #c73d3b; border-radius: 4px; box-shadow: none; }
 .campus-app.calendar-page .calendar-event-content { gap: 3px; padding: 5px 6px 4px; font-size: 8px; color: #85312e; }
 .campus-app.calendar-page .calendar-event-content .calendar-event-title { font-size: 9px; font-weight: 700; line-height: 1.25; color: #85312e; }
-.campus-app.calendar-page .calendar-event-teachers { color: #85312eb3; }
+.campus-app.calendar-page .calendar-event-teachers { color: #85312eb3; font-size: inherit; line-height: 1.2; }
 
 /* Legend: small pills in the card footer. */
 .campus-app.calendar-page .calendar-legend { gap: 6px; font-size: 9px; color: #7d898e; }
@@ -72,6 +72,22 @@
 .campus-app.calendar-page .calendar-legend-swatch { width: 7px; height: 7px; border: 0; border-radius: 50%; }
 .campus-app.calendar-page .calendar-legend-empty { background: #d6dbdd; }
 .campus-app.calendar-page .calendar-legend-occupied { background: #c73d3b; }
+
+.campus-app.calendar-page .teacher-schedule .schedule-semester-tabs {
+  margin: 0;
+  padding: 0 19px 13px;
+  gap: 6px;
+}
+
+.campus-app.calendar-page .teacher-schedule .schedule-semester-tabs .btn {
+  min-height: 27px;
+  height: 27px;
+  padding: 0 9px;
+  border-radius: 6px;
+  font-size: 10px;
+  font-weight: 600;
+  box-shadow: none;
+}
 
 /* "Create a timetable" card: same look as the table panels. One row with a compact
    degree select and same-size buttons; only "Generate" is a filled red button. */
@@ -116,7 +132,8 @@
 
 /* Shared Student course colors and icon sizing. */
 .student-course-icon,
-.campus-app.calendar-page .student-course-event {
+.campus-app.calendar-page .student-course-event,
+.campus-app.calendar-page .course-color-event {
   background-color: var(--course-background);
   color: var(--course-color);
 }
@@ -126,12 +143,19 @@
   height: 40px;
 }
 
-.campus-app.calendar-page .student-course-event {
+.campus-app.calendar-page .student-course-event,
+.campus-app.calendar-page .course-color-event {
   border-inline-start: 3px solid var(--course-color);
 }
 
+.campus-app.calendar-page .teacher-schedule .timetable-session-event {
+  border: 0;
+  box-shadow: none;
+}
+
 .campus-app.calendar-page .student-course-event .calendar-event-title,
-.campus-app.calendar-page .student-course-event .calendar-event-teachers {
+.campus-app.calendar-page .student-course-event .calendar-event-teachers,
+.campus-app.calendar-page .course-color-event .calendar-event-title {
   color: inherit;
 }
 

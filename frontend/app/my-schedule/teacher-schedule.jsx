@@ -2,12 +2,13 @@
 
 import { useEffect, useState } from "react";
 import FullCalendar from "@fullcalendar/react";
+import SessionDetailsDialog from "../calendar/session-details-dialog.jsx";
 import timeGridPlugin from "@fullcalendar/react/timegrid";
 import listPlugin from "@fullcalendar/react/list";
 import breezyThemePlugin from "@fullcalendar/react/themes/breezy";
 import { apiRequest } from "../../lib/api.js";
 import {
-  DEFAULT_SLOT_CONFIG, SESSION_PAGE_SIZE, getCalendarVisibleRange, getCalendarWeekSettings,
+  DEFAULT_SLOT_CONFIG, SESSION_PAGE_SIZE, getCalendarVisibleRange, getCalendarTimeRange, getCalendarWeekSettings,
 } from "../calendar/sessions.mjs";
 import { PREFERENCE_LABELS, eventsFromSessions, sessionsBySemester } from "./schedule.mjs";
 
@@ -25,7 +26,19 @@ export default function TeacherSchedule({ teacherId, preferencesRevision = 0 }) 
   const [entries, setEntries] = useState([]);
   const [courses, setCourses] = useState([]);
   const [selectedSemester, setSelectedSemester] = useState(null);
+  const [selectedSession, setSelectedSession] = useState(null);
   const [error, setError] = useState("");
+
+  useEffect(() => {
+    if (!selectedSession) return undefined;
+
+    function handleKeyDown(event) {
+      if (event.key === "Escape") setSelectedSession(null);
+    }
+
+    document.addEventListener("keydown", handleKeyDown);
+    return () => document.removeEventListener("keydown", handleKeyDown);
+  }, [selectedSession]);
 
   useEffect(() => {
     let active = true;
@@ -65,10 +78,24 @@ export default function TeacherSchedule({ teacherId, preferencesRevision = 0 }) 
 
   const { firstDay, hiddenDays } = getCalendarWeekSettings(slotConfig.working_days);
   const visibleRange = getCalendarVisibleRange(slotConfig);
+  const sessionRange = getCalendarTimeRange(sessions, slotConfig);
+  const slotMinTime = [visibleRange.min, sessionRange.min].sort()[0];
+  const slotMaxTime = [visibleRange.max, sessionRange.max].sort().at(-1);
   const semesters = sessionsBySemester(sessions, courses);
   const current = semesters.find((group) => group.semester === selectedSemester) ?? semesters[0];
+  const currentSessions = current?.sessions ?? sessions;
 
   return <section className="card campus-card timetable-card teacher-schedule" aria-label="My weekly classes">
+    <div className="timetable-calendar-heading">
+      <div>
+        <h2>Weekly timetable</h2>
+        <p>Your scheduled classes and rooms.</p>
+      </div>
+      <div className="schedule-count" aria-live="polite">
+        <strong>{currentSessions.length}</strong>
+        <span>{currentSessions.length === 1 ? "scheduled class" : "scheduled classes"}</span>
+      </div>
+    </div>
     {/* Only the semesters the teacher has classes in. */}
     <div className="schedule-semester-tabs" role="tablist" aria-label="Semester">
       {semesters.map((group) => <button key={group.semester} type="button" role="tab"
@@ -84,20 +111,31 @@ export default function TeacherSchedule({ teacherId, preferencesRevision = 0 }) 
       headerToolbar={{ left: "", center: "", right: "timeGridWeek,listWeek" }}
       dayHeaderFormat={{ weekday: "long" }} listDayFormat={{ weekday: "long" }}
       listDayHeaderInnerClass={listDayHeaderClass}
-      events={eventsFromSessions(current?.sessions ?? sessions, entries)} allDaySlot={false}
-      slotMinTime={visibleRange.min} slotMaxTime={visibleRange.max} slotDuration="00:30:00"
+      events={eventsFromSessions(currentSessions, entries)} allDaySlot={false}
+      slotMinTime={slotMinTime} slotMaxTime={slotMaxTime} slotDuration="00:30:00"
+      slotHeaderInterval="01:00:00" slotMinHeight={34} slotEventOverlap={false}
       editable={false} selectable={false} eventStartEditable={false} eventDurationEditable={false}
-      eventClass="timetable-session-event" height="auto"
+      eventClass="timetable-session-event" slotLaneClass="calendar-empty-slot" height="auto" nowIndicator
+      eventClick={(info) => setSelectedSession(info.event.extendedProps.session)}
+      eventInteractive
       eventContent={(info) => {
-        const { courseName, roomCode, timeRange, preference } = info.event.extendedProps;
-        return <div className="calendar-event-content">
+        const { courseName, roomCode, teacherNames, timeRange, preference, background, color } = info.event.extendedProps;
+        return <div className="calendar-event-content course-color-event"
+          style={{ "--course-background": background, "--course-color": color }}>
           <strong className="calendar-event-title" title={courseName}>{courseName}</strong>
-          <span className="calendar-event-detail">{roomCode}</span>
           <span className="calendar-event-detail">{timeRange}</span>
+          <span className="calendar-event-detail">{roomCode}</span>
+          <span className="calendar-event-teachers">{teacherNames}</span>
           {preference && <span className={`schedule-preference schedule-preference-${preference}`}>
             <span aria-hidden="true">{preference === "full" ? "★ " : "☆ "}</span>{PREFERENCE_LABELS[preference]}
           </span>}
         </div>;
       }} />
+    {selectedSession && (
+      <SessionDetailsDialog
+        session={selectedSession}
+        onClose={() => setSelectedSession(null)}
+      />
+    )}
   </section>;
 }

@@ -103,6 +103,22 @@ describe("apiRequest", () => {
     });
   });
 
+  it("explains a 403 with the server's reason", async () => {
+    global.fetch = vi.fn(() => reply({ detail: "You do not have access to this degree." }, 403));
+    await expect(apiRequest("/degrees/2")).rejects.toMatchObject({
+      message: "You do not have access to this degree.",
+      status: 403,
+    });
+  });
+
+  it("explains a 403 without a reason as a missing permission", async () => {
+    global.fetch = vi.fn(() => reply(undefined, 403));
+    await expect(apiRequest("/rooms")).rejects.toMatchObject({
+      message: "You do not have permission to do this.",
+      status: 403,
+    });
+  });
+
   it("falls back to the status when the body has no message", async () => {
     global.fetch = vi.fn(() => reply(undefined, 500));
     await expect(apiRequest("/rooms")).rejects.toMatchObject({ message: "Request failed (500).", status: 500 });

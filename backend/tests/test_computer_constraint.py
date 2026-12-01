@@ -273,13 +273,15 @@ def test_reimport_without_the_column_keeps_a_requirement_set_in_the_app(session)
     assert loaded_course(session).requires_computers is True
 
 
-def test_loaded_records_include_requires_computers(client, session, session_factory, engine, monkeypatch):
+def test_loaded_records_include_requires_computers(
+    legacy_director_client, session, session_factory, engine, monkeypatch,
+):
     monkeypatch.setattr(seed_api, "SessionLocal", session_factory)
     monkeypatch.setattr(seed_api, "engine", engine)
     load_dataset(session, dataset(requires_computers=True))
     session.commit()
 
-    response = client.get("/seed/records")
+    response = legacy_director_client.get("/seed/records")
 
     assert response.status_code == 200, response.text
     assert response.json()["courses"][0]["requires_computers"] is True

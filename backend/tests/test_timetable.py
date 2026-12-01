@@ -646,3 +646,40 @@ def test_manual_move_preserves_published_snapshot(
 
     assert publication.status_code == 200
     assert publication.json()["has_unpublished_changes"] is True
+
+
+# KAN-70: only directors write the timetable.
+@pytest.mark.parametrize("role", ["teacher", "student"])
+def test_only_directors_can_write_timetable(auth_client, course, role):
+    api = auth_client(role)
+
+    payload = session_payload(course.id)
+
+    assert api.post("/timetable/sessions", json=payload).status_code == 403
+    assert api.put("/timetable/sessions/999", json=payload).status_code == 403
+    assert api.delete("/timetable/sessions/999").status_code == 403
+    assert api.delete(
+        f"/timetable/sessions?degree_id={course.degree_id}"
+    ).status_code == 403
+
+
+def test_students_must_use_personal_timetable(auth_client):
+    api = auth_client("student")
+
+    response = api.get("/timetable/sessions")
+
+    assert response.status_code == 403
+    assert response.json()["detail"] == (
+        "Students must use /students/me/timetable."
+    )
+
+
+def test_timetable_writes_require_authentication(client, course):
+    payload = session_payload(course.id)
+
+    assert client.post("/timetable/sessions", json=payload).status_code == 401
+    assert client.put("/timetable/sessions/999", json=payload).status_code == 401
+    assert client.delete("/timetable/sessions/999").status_code == 401
+    assert client.delete(
+        f"/timetable/sessions?degree_id={course.degree_id}"
+    ).status_code == 401

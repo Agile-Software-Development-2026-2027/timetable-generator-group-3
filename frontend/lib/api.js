@@ -18,6 +18,8 @@ function errorMessage(body, status) {
     if (messages.length) return messages.join(" ");
   }
   if (typeof detail === "string" && detail) return detail;
+  // KAN-70: say plainly that the role is the problem, not the request.
+  if (status === 403) return "You do not have permission to do this.";
   return `Request failed (${status}).`;
 }
 

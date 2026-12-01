@@ -22,8 +22,8 @@ vi.mock("../../../lib/student-api.js", () => ({
 }));
 
 vi.mock("../student-calendar.jsx", () => ({
-  default: ({ sessions }) => (
-    <section aria-label="Personal weekly timetable">
+  default: ({ sessions, published }) => (
+    <section aria-label="Personal weekly timetable" data-published={String(published)}>
       {sessions.map((session) => (
         <p key={session.id}>{session.course_name} class</p>
       ))}
@@ -79,7 +79,9 @@ describe("My timetable page", () => {
       name: "Add Statistics",
     })).not.toBeInTheDocument();
 
-    expect(screen.getByText("Published")).toBeInTheDocument();
+    // The calendar shows the publication status in its own heading.
+    expect(screen.getByRole("region", { name: "Personal weekly timetable" }))
+      .toHaveAttribute("data-published", "true");
     expect(fetchStudentTimetableData).toHaveBeenCalledTimes(1);
     expect(screen.queryByText("Coming soon")).not.toBeInTheDocument();
   });
@@ -92,8 +94,6 @@ describe("My timetable page", () => {
     expect(container.querySelector(".campus-app.calendar-page"))
       .not.toBeNull();
 
-    expect(container.querySelector(".room-table-panel"))
-      .not.toBeNull();
 
     expect(screen.getByRole("navigation", {
       name: "Application navigation",

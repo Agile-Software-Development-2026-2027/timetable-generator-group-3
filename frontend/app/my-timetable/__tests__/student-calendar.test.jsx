@@ -79,7 +79,7 @@ describe("StudentCalendar", () => {
     expect(screen.getByText("Databases")).toBeInTheDocument();
     expect(screen.getByText("R101")).toBeInTheDocument();
     expect(screen.getByText("Ada Lovelace, Alan Turing")).toBeInTheDocument();
-    expect(screen.getByText("09:00 - 10:30")).toBeInTheDocument();
+    expect(screen.getByText("09:00–10:30")).toBeInTheDocument();
     expect(screen.getByText("scheduled class")).toBeInTheDocument();
   });
 
@@ -129,7 +129,8 @@ describe("StudentCalendar", () => {
 
     expect(screen.getByText("Course")).toBeInTheDocument();
     expect(screen.getByText("Room not assigned")).toBeInTheDocument();
-    expect(screen.getByText("Teacher not assigned")).toBeInTheDocument();
+    // No teacher yet: the line is left out instead of showing a placeholder.
+    expect(screen.queryByText("Teacher not assigned")).not.toBeInTheDocument();
   });
 
   it("handles an empty timetable", () => {
@@ -227,11 +228,34 @@ describe("Student calendar design", () => {
     expect(first.textColor).toBeTruthy();
   });
 
-  it("provides week, day and list calendar views", () => {
+  it("shows a repeating week: weekday names, 24-hour labels, no date navigation", () => {
     render(<StudentCalendar sessions={[session]} />);
 
-    expect(calendar.props.headerToolbar.right)
-      .toBe("timeGridWeek,timeGridDay,listWeek");
+    expect(calendar.props.headerToolbar).toEqual({ left: "", center: "", right: "timeGridWeek,listWeek" });
+    expect(calendar.props.dayHeaderFormat).toEqual({ weekday: "long" });
+    expect(calendar.props.slotHeaderFormat).toMatchObject({ hour12: false });
+    expect(calendar.props.nowIndicator).toBeUndefined();
+  });
+
+  it("shows the publication status in the heading", () => {
+    const { rerender } = render(<StudentCalendar sessions={[session]} published />);
+    expect(screen.getByText("Published")).toBeInTheDocument();
+
+    rerender(<StudentCalendar sessions={[session]} published={false} />);
+    expect(screen.getByText("Unpublished")).toBeInTheDocument();
+  });
+
+  it("shows one semester at a time when the student has courses in both", () => {
+    const courses = [{ id: 11, semester: 1 }, { id: 12, semester: 2 }];
+    render(<StudentCalendar courses={courses} sessions={[
+      session, { ...session, id: 2, course_id: 12, course_name: "Networks" },
+    ]} />);
+
+    expect(screen.getByText("Databases")).toBeInTheDocument();
+    expect(screen.queryByText("Networks")).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("tab", { name: "Semester 2" }));
+    expect(screen.getByText("Networks")).toBeInTheDocument();
+    expect(screen.queryByText("Databases")).not.toBeInTheDocument();
   });
 });
 

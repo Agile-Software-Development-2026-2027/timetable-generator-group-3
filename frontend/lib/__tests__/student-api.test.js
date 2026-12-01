@@ -201,20 +201,31 @@ describe("Student API client", () => {
     await expect(removeExtraCourse(2, request)).rejects.toBe(error);
   });
 
+  it("still loads the timetable when the course list cannot be read", async () => {
+    const request = vi.fn(async (path) => {
+      if (path === "/courses") throw new Error("Forbidden");
+      return path.includes("timetable-status") ? { published: true } : [];
+    });
+
+    expect(await fetchStudentTimetableData(request)).toMatchObject({ courses: [] });
+  });
+
   it("retrieves only the data required by the student timetable page", async () => {
     const data = {
       sessions: [{ id: 1, course_id: 1 }],
       publication: { published: true },
+      courses: [{ id: 1, semester: 1 }],
     };
 
     const responses = {
       [sessionPath(1)]: data.sessions,
       "/students/me/timetable-status": data.publication,
+      "/courses": data.courses,
     };
     const request = vi.fn(async (path) => responses[path]);
 
     expect(await fetchStudentTimetableData(request)).toEqual(data);
-    expect(request).toHaveBeenCalledTimes(2);
+    expect(request).toHaveBeenCalledTimes(3);
 
     Object.keys(responses).forEach((path) => {
       expect(request).toHaveBeenCalledWith(path);

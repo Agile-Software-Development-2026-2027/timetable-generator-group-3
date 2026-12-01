@@ -17,8 +17,8 @@ function makeData(overrides = {}) {
   };
 }
 
-function Calendar({ sessions }) {
-  return <section aria-label="Calendar">
+function Calendar({ sessions, published }) {
+  return <section aria-label="Calendar" data-published={String(published)}>
     {sessions.map((row) => <p key={row.id}>{row.course_name} class</p>)}
   </section>;
 }
@@ -254,7 +254,7 @@ describe("Separated Student pages", () => {
     expect(await screen.findByText("Databases class"))
       .toBeInTheDocument();
 
-    expect(screen.getByText("Published")).toBeInTheDocument();
+    expect(screen.getByLabelText("Calendar")).toHaveAttribute("data-published", "true");
     expect(screen.queryByLabelText("Courses"))
       .not.toBeInTheDocument();
   });

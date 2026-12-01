@@ -204,3 +204,44 @@
   .versions-dialog .version-item { flex-wrap: wrap; }
   .versions-dialog .version-item-actions { width: 100%; justify-content: flex-end; }
 }
+
+/* Student "My timetable": a calm weekly grid with readable class cards.
+   The week repeats, so the toolbar keeps only the Week / List switch. */
+.campus-app.calendar-page .personal-calendar { overflow: hidden; border-radius: 14px; }
+.campus-app.calendar-page .personal-calendar-heading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; padding: 20px 22px 14px; }
+.campus-app.calendar-page .personal-calendar-heading h2 { margin: 0 0 3px; font-size: 16px; }
+.campus-app.calendar-page .personal-calendar-heading p { margin: 0; font-size: 12px; }
+.personal-calendar-status { display: flex; align-items: center; gap: 8px; }
+.personal-calendar-badge { padding: 4px 10px; border-radius: 999px; font-size: 11px; font-weight: 700; }
+.personal-calendar-badge.is-published { background: #e6f3ea; color: #2f6b43; }
+.personal-calendar-badge.is-draft { background: #fbf0dc; color: #8a6113; }
+.campus-app.calendar-page .personal-calendar .schedule-semester-tabs { margin: 0; padding: 0 22px 14px; gap: 6px; }
+.campus-app.calendar-page .personal-calendar .schedule-semester-tabs .btn { height: 28px; padding: 0 11px; border-radius: 999px; font-size: 11px; font-weight: 600; box-shadow: none; }
+
+/* Toolbar: only the view switch, flush right on a white band. */
+.campus-app.calendar-page .personal-calendar > div[class*="fc-breezy-"] > div:first-child { padding: 8px 22px; background: #fff; }
+.campus-app.calendar-page .personal-calendar .fc-breezy-n5m button { font-size: 11px; }
+
+/* Grid: weekday names in plain text, 24-hour labels, soft hour lines. */
+.campus-app.calendar-page .personal-calendar [role="columnheader"] { background: #fff; color: #383838; font-size: 12px; font-weight: 700; }
+.campus-app.calendar-page .personal-calendar .fc .fc-col-header-cell-cushion { padding: 12px 6px; color: #383838; }
+.campus-app.calendar-page .personal-calendar .fc .fc-timegrid-slot-label,
+.campus-app.calendar-page .personal-calendar .fc .fc-timegrid-axis { color: #8f9a9f; font-size: 11px; font-variant-numeric: tabular-nums; }
+
+/* Class cards: one tinted block with a course-coloured edge, no second border. */
+.campus-app.calendar-page .personal-calendar .timetable-session-event { border: 0; border-radius: 8px; background: transparent; box-shadow: none; }
+.campus-app.calendar-page .personal-calendar .timetable-session-event:hover .personal-event { filter: brightness(.97); box-shadow: 0 4px 12px rgba(26, 45, 54, .1); }
+.campus-app.calendar-page .personal-event { display: flex; flex-direction: column; gap: 3px; height: 100%; padding: 7px 9px; border-inline-start: 4px solid var(--course-color); border-radius: 8px; overflow: hidden; transition: box-shadow .15s ease, filter .15s ease; }
+.campus-app.calendar-page .personal-event .calendar-event-title { margin-bottom: 2px; font-size: 12px; font-weight: 700; line-height: 1.25; }
+.personal-event-meta { display: flex; align-items: center; gap: 5px; min-width: 0; font-size: 11px; line-height: 1.3; opacity: .85; }
+.personal-event-meta svg { flex: 0 0 auto; }
+.campus-app.calendar-page .personal-event .calendar-event-teachers { font-size: 11px; }
+.personal-calendar .schedule-list-day { background: none !important; color: #383838 !important; box-shadow: none !important; }
+.campus-app.calendar-page .personal-calendar [role="columnheader"] * { font-size: inherit; font-weight: inherit; color: inherit; }
+/* One line each, so a 90-minute class still shows course, time, room and teachers. */
+.campus-app.calendar-page .personal-event .calendar-event-title,
+.personal-event-meta { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.personal-event-meta { display: block; }
+.personal-event-meta svg { margin: -2px 5px 0 0; vertical-align: middle; }
+.personal-calendar-notice { display: flex; align-items: center; gap: 10px; }
+.personal-calendar-notice > p { flex: 1 1 auto; }

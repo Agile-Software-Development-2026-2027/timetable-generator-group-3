@@ -58,10 +58,13 @@ export async function fetchStudentSessions(request = apiRequest) {
 }
 
 export async function fetchStudentTimetableData(request = apiRequest) {
-  const [sessions, publication] = await Promise.all([
+  // The course list gives each session's semester, for the semester tabs. Without
+  // it the calendar still works and shows every class at once.
+  const [sessions, publication, courses] = await Promise.all([
     fetchStudentSessions(request),
     fetchStudentPublicationStatus(request),
+    Promise.resolve().then(() => request("/courses")).catch(() => []),
   ]);
 
-  return { sessions, publication };
+  return { sessions, publication, courses: Array.isArray(courses) ? courses : [] };
 }

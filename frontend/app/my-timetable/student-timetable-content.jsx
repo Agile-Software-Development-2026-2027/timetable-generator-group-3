@@ -122,38 +122,15 @@ export default function StudentTimetableContent({
 
           {showCalendar && !loading && (
             <>
-              {view === "timetable" && (
-                <section
-                  className="room-table-panel mb-3"
-                  aria-label="Timetable publication"
-                >
-                  <div className="d-flex flex-wrap align-items-center justify-content-between gap-3 p-3">
-                    <div>
-                      <h2 className="slot-section-title mb-1">
-                        Personal timetable
-                      </h2>
-                      <p className="text-secondary small mb-0">
-                        {data.sessions?.length ?? 0} scheduled classes
-                      </p>
-                    </div>
-                    <span
-                      className={`badge ${
-                        isPublished
-                          ? "bg-success-subtle text-success-emphasis"
-                          : "bg-warning-subtle text-warning-emphasis"
-                      }`}
-                    >
-                      {isPublished ? "Published" : "Unpublished"}
-                    </span>
-                  </div>
-                </section>
-              )}
               {!isPublished && (
-                <p role="status" className="slot-card mb-3 py-3 text-secondary">
-                  {hasSessions
-                    ? "Your degree timetable is not published yet."
-                    : "No timetable published yet."}
-                </p>
+                <div className="personal-calendar-notice mb-3">
+                  <p role="status" className="slot-card mb-0 py-3 text-secondary">
+                    {hasSessions
+                      ? "Your degree timetable is not published yet."
+                      : "No timetable published yet."}
+                  </p>
+                  {!hasSessions && <span className="personal-calendar-badge is-draft">Unpublished</span>}
+                </div>
               )}
 
               {isPublished && !hasSessions && (
@@ -163,7 +140,7 @@ export default function StudentTimetableContent({
               )}
 
               {(isPublished || hasSessions) && (
-                <Calendar sessions={data.sessions} />
+                <Calendar sessions={data.sessions} courses={data.courses ?? []} published={isPublished} />
               )}
             </>
           )}

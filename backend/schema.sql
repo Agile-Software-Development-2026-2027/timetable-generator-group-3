@@ -244,6 +244,9 @@ CREATE TABLE timetable_version (
 CREATE INDEX ix_timetable_version_degree_id
     ON timetable_version(degree_id);
 
+-- Only the backend reads and writes versions; keep them out of the public API.
+ALTER TABLE timetable_version ENABLE ROW LEVEL SECURITY;
+
 
 -- KAN-59: Student profiles and extra course enrollments.
 -- Account linking is handled separately by KAN-69.

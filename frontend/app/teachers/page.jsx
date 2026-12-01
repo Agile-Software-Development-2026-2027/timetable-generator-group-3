@@ -3,6 +3,7 @@
 import { BookOpen, Pencil, Trash2 } from "lucide-react";
 
 import { useEffect, useRef, useState } from "react";
+import { SkeletonRows } from "../components/loading.jsx";
 import { AppNav, Notification, useNotification } from "../components/app-shell.jsx";
 import WorkloadPreferencesForm from "../components/workload-preferences-form.jsx";
 import TeacherAvailabilityForm from "../components/teacher-availability-form.jsx";
@@ -187,8 +188,8 @@ export default function TeachersPage() {
                   <button type="button" className="btn btn-delete" title="Delete" aria-label={`Delete ${teacher.name}`} onClick={() => setDeleteTarget(teacher)}><Trash2 size={14} aria-hidden="true" /></button>
                 </div></td>
               </tr>)}
-              {!rows.length && <tr><td colSpan="4" className="room-table-message">
-                {loadState === "loading" && <p className="text-secondary mb-0">Loading teachers…</p>}
+              {loadState === "loading" && <SkeletonRows columns={4} label="Loading teachers…" />}
+              {!rows.length && loadState !== "loading" && <tr><td colSpan="4" className="room-table-message">
                 {loadState === "error" && <p className="fw-semibold mb-0">Teachers could not be loaded. Check that the API is running.</p>}
                 {loadState === "ready" && <p className="fw-semibold mb-0">{search.trim() ? "No teachers match your search" : "No teachers yet"}</p>}
               </td></tr>}

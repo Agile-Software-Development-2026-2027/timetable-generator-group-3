@@ -6,6 +6,7 @@ import "./style.css";
 import "./theme.css";
 import "./tables.css";
 import "./calendar.css";
+import "./loading.css";
 import { AuthProvider } from "./components/auth-provider.jsx";
 
 export const metadata = {

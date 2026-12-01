@@ -3,6 +3,7 @@
 import { Pencil, Trash2 } from "lucide-react";
 
 import { useEffect, useState } from "react";
+import { SkeletonRows } from "../components/loading.jsx";
 import { AppNav } from "../components/app-shell.jsx";
 import { emptyRoomForm, featureFlags, roomFeatures, roomFormErrors, roomFormFromRoom, roomPayload, roomsPath } from "./room-form.mjs";
 import { defaultSort, nextSort, pageNumbers, pageSizes, paginate, searchRooms, sortRooms } from "./room-table.mjs";
@@ -232,9 +233,9 @@ export default function RoomsPage() {
                       </td>
                     </tr>
                   ))}
-                  {!table.total && <tr>
+                  {loadState === "loading" && <SkeletonRows columns={5} label="Loading rooms…" />}
+                  {!table.total && loadState !== "loading" && <tr>
                     <td colSpan="5" className="room-table-message">
-                      {loadState === "loading" && <p className="text-secondary mb-0">Loading rooms…</p>}
                       {loadState === "error" && <><p className="fw-semibold mb-1">Rooms could not be loaded</p><p className="text-secondary small mb-0">Check that the API is running, then refresh the page.</p></>}
                       {loadState === "ready" && (filtering
                         ? <><p className="fw-semibold mb-1">No rooms match your search</p><p className="text-secondary small mb-0">Clear the search or a filter to see more rooms.</p></>

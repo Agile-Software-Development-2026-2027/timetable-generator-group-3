@@ -7,6 +7,7 @@ import timeGridPlugin from "@fullcalendar/react/timegrid";
 import listPlugin from "@fullcalendar/react/list";
 import breezyThemePlugin from "@fullcalendar/react/themes/breezy";
 import { apiRequest } from "../../lib/api.js";
+import { CalendarSkeleton } from "../components/loading.jsx";
 import {
   DEFAULT_SLOT_CONFIG, SESSION_PAGE_SIZE, getCalendarVisibleRange, getCalendarTimeRange, getCalendarWeekSettings,
 } from "../calendar/sessions.mjs";
@@ -67,7 +68,11 @@ export default function TeacherSchedule({ teacherId, preferencesRevision = 0 }) 
   if (error) {
     return <div className="alert alert-warning timetable-alert" role="alert">Could not load your schedule: {error}</div>;
   }
-  if (sessions === null) return <p className="text-secondary" role="status">Loading your schedule…</p>;
+  if (sessions === null) {
+    return <section className="card campus-card timetable-card teacher-schedule" aria-label="My weekly classes">
+      <CalendarSkeleton label="Loading your schedule…" />
+    </section>;
+  }
   if (!sessions.length) {
     return <div className="empty-calendar mb-3">
       <span className="empty-calendar-icon" aria-hidden="true">{"▦"}</span>

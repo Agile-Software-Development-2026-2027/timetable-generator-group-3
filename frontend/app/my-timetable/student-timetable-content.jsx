@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { AppNav } from "../components/app-shell.jsx";
+import { CalendarSkeleton, LoadingText } from "../components/loading.jsx";
 import { useAuth } from "../components/auth-provider.jsx";
 
 export default function StudentTimetableContent({
@@ -104,7 +105,9 @@ export default function StudentTimetableContent({
       )}
 
       {loading && (
-        <p role="status" className="slot-card mb-3 py-3 text-secondary">Loading your {view === "courses" ? "courses" : "timetable"}...</p>
+        view === "courses"
+          ? <p role="status" className="slot-card mb-3 py-3 text-secondary"><LoadingText>Loading your courses...</LoadingText></p>
+          : <section className="card campus-card timetable-card mb-3"><CalendarSkeleton label="Loading your timetable..." /></section>
       )}
 
       {data && (
@@ -208,7 +211,7 @@ export function StudentPage({
 
         {auth.status === "loading" ? (
           <p className="slot-card py-3" role="status">
-            Checking your session...
+            <LoadingText>Checking your session...</LoadingText>
           </p>
         ) : canAccess ? (
           <StudentTimetableContent

@@ -2,6 +2,7 @@
 
 import { useId, useRef, useState } from "react";
 import { Plus } from "lucide-react";
+import { LoadingText } from "../components/loading.jsx";
 import { getCourseColors } from "../calendar/sessions.mjs";
 
 
@@ -101,7 +102,7 @@ export default function MyCoursesPanel({
   if (loading) {
     return (
       <p className="slot-card py-3" role="status">
-        Loading your courses...
+        <LoadingText>Loading your courses...</LoadingText>
       </p>
     );
   }

@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { AlertTriangle, CalendarDays, Clock3, Coffee, LayoutGrid } from "lucide-react";
 import { AppNav, Notification, useNotification } from "../components/app-shell.jsx";
+import { LoadingText } from "../components/loading.jsx";
 import { request, toggleId } from "../teachers/teacher-form.mjs";
 import { dayBlockTimes, emptySlotForm, slotFormErrors, slotFormFromConfig, slotPayload, slotPreview, weekdays } from "./slot-config.mjs";
 
@@ -69,7 +70,7 @@ export default function SettingsPage() {
         <AlertTriangle size={16} aria-hidden="true" />
         <span><strong>Warning:</strong> Changing the grid will not automatically regenerate existing timetables.</span>
       </p>}
-      {loadState === "loading" && <p className="text-secondary">Loading the current configuration…</p>}
+      {loadState === "loading" && <p className="text-secondary" role="status"><LoadingText>Loading the current configuration…</LoadingText></p>}
       {loadState === "error" && <p className="fw-semibold">The configuration could not be loaded. Check that the API is running, then refresh the page.</p>}
       {loadState === "ready" && <form onSubmit={submit} className="slot-layout" noValidate>
         <section className="slot-card">

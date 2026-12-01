@@ -48,10 +48,10 @@ function setup(overrides = {}) {
 }
 
 describe("Student timetable content", () => {
-  it("uses the KAN-75 loading card design", () => {
+  it("shows a placeholder week while the timetable loads", () => {
     setup({ loadData: vi.fn(() => new Promise(() => {})) });
 
-    expect(screen.getByRole("status")).toHaveClass("slot-card");
+    expect(screen.getByRole("status")).toHaveClass("calendar-skeleton");
     expect(screen.getByRole("status")).toHaveTextContent(
       "Loading your timetable..."
     );

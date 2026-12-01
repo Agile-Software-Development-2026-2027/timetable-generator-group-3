@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, Database, FileJson, RefreshCw, Search } from "lucide-react";
 import { AppNav } from "../components/app-shell.jsx";
+import { LoadingText, SkeletonRows } from "../components/loading.jsx";
 import SeedImporter from "./components/SeedImporter";
 import "./data-loader.css";
 import { apiRequest } from "../../lib/api.js";
@@ -111,8 +112,8 @@ export default function DataLoaderPage() {
             <thead><tr>{headings[tab].map((heading) => <th scope="col" key={heading}>{heading}</th>)}</tr></thead>
             <tbody>
               {!loading && !error && pageRows.map((record) => <tr key={record.id}>{cells(record).map((value, i) => <td key={i}>{value}</td>)}</tr>)}
-              {(loading || (!error && rows.length === 0)) && <tr><td className="loader-empty" colSpan={headings[tab].length}>
-                {loading ? "Loading records…" : "No records found."}</td></tr>}
+              {loading && <SkeletonRows columns={headings[tab].length} label="Loading records…" />}
+              {!loading && !error && rows.length === 0 && <tr><td className="loader-empty" colSpan={headings[tab].length}>No records found.</td></tr>}
             </tbody>
           </table>
         </div>
@@ -124,7 +125,7 @@ export default function DataLoaderPage() {
             </select>
           </label>
           <span className="loader-page-summary" aria-live="polite">
-            {loading ? "Loading…" : error ? "Unable to load records" : `${firstRow}–${lastRow} of ${rows.length} records`}
+            {loading ? <LoadingText>Loading…</LoadingText> : error ? "Unable to load records" : `${firstRow}–${lastRow} of ${rows.length} records`}
           </span>
           <div className="loader-page-controls" role="group" aria-label="Navigate table pages">
             <button type="button" className="loader-page-button"

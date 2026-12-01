@@ -3,6 +3,7 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { Clock3, Sun } from "lucide-react";
 import { Notification, useNotification } from "./app-shell.jsx";
+import { LoadingText } from "./loading.jsx";
 import { apiRequest } from "../../lib/api.js";
 import {
   fetchTeacherPreferences,
@@ -162,7 +163,7 @@ function PreferencesEditor({ teacherId }) {
 
         {loadState === "loading" && (
           <p className="text-secondary small mb-0" role="status">
-            Loading workload preferences...
+            <LoadingText>Loading workload preferences...</LoadingText>
           </p>
         )}
 

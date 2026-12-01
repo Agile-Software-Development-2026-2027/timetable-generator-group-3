@@ -1,4 +1,5 @@
 import { supabase } from "./supabase.js";
+import { changePendingRequests } from "./request-activity.js";
 
 export const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
 
@@ -25,7 +26,16 @@ function errorMessage(body, status) {
 
 // Every call to the backend goes through here, so each one carries the user's
 // access token. Pass `token` to use a specific one instead of the stored session.
-export async function apiRequest(path, { token, headers, ...options } = {}) {
+export async function apiRequest(path, options = {}) {
+  changePendingRequests(1);
+  try {
+    return await sendRequest(path, options);
+  } finally {
+    changePendingRequests(-1);
+  }
+}
+
+async function sendRequest(path, { token, headers, ...options }) {
   const bearer = token === undefined ? await accessToken() : token;
   const response = await fetch(`${API_URL}${path}`, {
     ...options,

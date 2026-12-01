@@ -3,6 +3,7 @@
 import { Pencil, Trash2, UserPlus } from "lucide-react";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { SkeletonRows } from "../components/loading.jsx";
 import { AppNav, Notification, useNotification } from "../components/app-shell.jsx";
 import { matches, teachersByCourse, toggleId } from "../teachers/teacher-form.mjs";
 import { pageNumbers, pageSizes, paginate } from "../rooms/room-table.mjs";
@@ -25,6 +26,7 @@ const emptyForm = {
 export default function CoursesPage() {
   const [degrees, setDegrees] = useState([]);
   const [courses, setCourses] = useState([]);
+  const [coursesLoaded, setCoursesLoaded] = useState(false);
   const [search, setSearch] = useState("");
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(pageSizes[0]);
@@ -96,7 +98,7 @@ export default function CoursesPage() {
   }, []);
 
   useEffect(() => {
-    refreshCourses().catch((error) => showNotification(error.message));
+    refreshCourses().catch((error) => showNotification(error.message)).finally(() => setCoursesLoaded(true));
   }, [refreshCourses]);
 
   useEffect(() => {
@@ -655,7 +657,8 @@ export default function CoursesPage() {
                     </tr>
                   );
                 })}
-                {!coursePage.total && (
+                {!coursesLoaded && <SkeletonRows columns={9} label="Loading courses…" />}
+                {coursesLoaded && !coursePage.total && (
                   <tr>
                     <td colSpan="9" className="room-table-message">
                       <p className="fw-semibold mb-0">{search.trim() ? "No courses match your search" : "No courses found"}</p>

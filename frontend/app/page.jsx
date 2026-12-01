@@ -3,6 +3,7 @@
 import { Pencil, Trash2 } from "lucide-react";
 
 import { Fragment, useEffect, useState } from "react";
+import { SkeletonRows } from "./components/loading.jsx";
 import { pageNumbers, pageSizes, paginate } from "./rooms/room-table.mjs";
 import { AppNav } from "./components/app-shell";
 import { apiRequest as request } from "../lib/api.js";
@@ -19,6 +20,7 @@ function ActionIcon({ name }) {
 
 export default function DegreesPage() {
   const [degrees, setDegrees] = useState([]);
+  const [loaded, setLoaded] = useState(false);
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(pageSizes[0]);
   const [selected, setSelected] = useState(null);
@@ -43,7 +45,9 @@ export default function DegreesPage() {
     if (selectedId) setSelected(await request(`/degrees/${selectedId}`));
   }
 
-  useEffect(() => { refresh().catch((error) => showNotification(error.message)); }, []);
+  useEffect(() => {
+    refresh().catch((error) => showNotification(error.message)).finally(() => setLoaded(true));
+  }, []);
 
   async function submit(event) {
     event.preventDefault();
@@ -227,7 +231,8 @@ export default function DegreesPage() {
                       )}
                     </Fragment>
                   ))}
-                  {!degrees.length && (
+                  {!loaded && <SkeletonRows columns={4} label="Loading degree programmes…" />}
+                  {loaded && !degrees.length && (
                     <tr>
                       <td colSpan="4" className="room-table-message">
                         <p className="fw-semibold mb-1">No degree programmes yet</p>

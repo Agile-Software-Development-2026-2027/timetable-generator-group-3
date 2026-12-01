@@ -2,6 +2,7 @@
 
 import { Pencil, Trash2 } from "lucide-react";
 import { useEffect, useState } from "react";
+import { SkeletonRows } from "../components/loading.jsx";
 import { apiRequest } from "../../lib/api.js";
 import { AppNav, Notification, useNotification } from "../components/app-shell.jsx";
 import { paginate, pageSizes } from "../rooms/room-table.mjs";
@@ -203,9 +204,9 @@ export default function StudentsPage() {
                   </div></td>
                 </tr>;
               })}
-              {!rows.length && <tr><td colSpan="5" className="room-table-message">
-                {loadState === "loading" ? "Loading students..." :
-                  loadState === "error" ? loadError :
+              {loadState === "loading" && <SkeletonRows columns={5} label="Loading students..." />}
+              {!rows.length && loadState !== "loading" && <tr><td colSpan="5" className="room-table-message">
+                {loadState === "error" ? loadError :
                   search || degreeFilter ? "No matching students" : "No students yet"}
               </td></tr>}
             </tbody>

@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 import { homeFor, navLinksFor } from "../../lib/auth-rules.js";
 import { ArrowDownToLine, BookOpen, Building2, CalendarDays, ChevronRight, Clock, GraduationCap, LayoutDashboard, LogOut, Menu, School, Settings2, UserCog, Users, X } from "lucide-react";
 import { useAuth } from "./auth-provider.jsx";
+import { ActivityBar } from "./loading.jsx";
 
 const NAV_ICONS = {
   "/": School, "/rooms": Building2, "/teachers": Users, "/students": GraduationCap, "/courses": BookOpen,
@@ -64,6 +65,7 @@ export function AppNav({ current }) {
       <button type="button" className="mobile-menu" aria-label="Open navigation" onClick={() => setOpen(true)}><Menu size={20} /></button>
       <div className="breadcrumb">Workspace <ChevronRight size={14} aria-hidden="true" /><strong>{currentLabel ?? "Timetable Generator"}</strong></div>
       {role && <div className="topbar-right"><span className="role-chip"><span className="role-dot" />{ROLE_LABELS[role]}</span></div>}
+      <ActivityBar />
     </header>
   </>;
 }

@@ -41,7 +41,7 @@ def rows(response):
 def test_exports_a_csv_file_with_the_expected_headers(auth_client, timetable):
     course, _ = timetable
 
-    response = auth_client("director").get(f"/timetable/export/csv?degree_id={course.degree_id}")
+    response = auth_client("director", degree_ids=[timetable[0].degree_id]).get(f"/timetable/export/csv?degree_id={course.degree_id}")
 
     assert response.status_code == 200
     assert response.headers["content-type"].startswith("text/csv")
@@ -57,7 +57,7 @@ def test_exports_a_csv_file_with_the_expected_headers(auth_client, timetable):
 
 def test_semester_filter_is_optional(auth_client, timetable):
     course, second = timetable
-    api = auth_client("director")
+    api = auth_client("director", degree_ids=[timetable[0].degree_id])
 
     only_second = api.get(f"/timetable/export/csv?degree_id={course.degree_id}&semester_id={second.id}")
 
@@ -69,7 +69,8 @@ def test_other_degrees_are_not_exported(auth_client, session, timetable):
     session.add(other)
     session.commit()
 
-    response = auth_client("director").get(f"/timetable/export/csv?degree_id={other.id}")
+    director = auth_client("director", degree_ids=[timetable[0].degree_id, other.id])
+    response = director.get(f"/timetable/export/csv?degree_id={other.id}")
 
     assert rows(response) == [HEADER.split(",")]
 
@@ -77,7 +78,7 @@ def test_other_degrees_are_not_exported(auth_client, session, timetable):
 def test_teachers_export_the_published_timetable_only(auth_client, timetable):
     course, _ = timetable
     url = f"/timetable/export/csv?degree_id={course.degree_id}"
-    director, teacher = auth_client("director"), auth_client("teacher")
+    director, teacher = auth_client("director", degree_ids=[timetable[0].degree_id]), auth_client("teacher")
 
     assert len(rows(teacher.get(url))) == 1  # header only: nothing published yet
     assert teacher.get(url + "&version=draft").status_code == 403
@@ -90,7 +91,7 @@ def test_teachers_export_the_published_timetable_only(auth_client, timetable):
     ("", 422),
 ])
 def test_invalid_requests(auth_client, timetable, query, status):
-    assert auth_client("director").get(f"/timetable/export/csv?{query}").status_code == status
+    assert auth_client("director", degree_ids=[timetable[0].degree_id]).get(f"/timetable/export/csv?{query}").status_code == status
 
 
 def test_a_semester_of_another_degree_is_rejected(auth_client, session, timetable):
@@ -100,7 +101,7 @@ def test_a_semester_of_another_degree_is_rejected(auth_client, session, timetabl
     session.commit()
     other_semester = other.years[0].semesters[0]
 
-    response = auth_client("director").get(
+    response = auth_client("director", degree_ids=[timetable[0].degree_id]).get(
         f"/timetable/export/csv?degree_id={course.degree_id}&semester_id={other_semester.id}")
 
     assert response.status_code == 404
@@ -117,7 +118,7 @@ def test_students_and_anonymous_users_cannot_export(auth_client, client, timetab
 
 def test_filename_names_the_degree_and_the_semester(auth_client, timetable):
     course, second = timetable
-    api = auth_client("director")
+    api = auth_client("director", degree_ids=[timetable[0].degree_id])
 
     whole = api.get(f"/timetable/export/csv?degree_id={course.degree_id}")
     one = api.get(f"/timetable/export/csv?degree_id={course.degree_id}&semester_id={second.id}")

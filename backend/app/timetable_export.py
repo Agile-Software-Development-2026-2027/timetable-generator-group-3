@@ -11,7 +11,7 @@ from fastapi import APIRouter, Depends, HTTPException, Response
 from sqlalchemy import select
 from sqlalchemy.orm import Session, contains_eager, joinedload
 
-from app.auth import CurrentUser, get_current_user
+from app.auth import CurrentUser, get_current_user, require_degree_access
 from app.database import get_session
 from app.models import Course, Degree, PublishedSession, Semester, Year
 from app.slot_config import WEEKDAY_NAMES
@@ -52,6 +52,7 @@ def export_timetable_csv(
     degree = session.get(Degree, degree_id)
     if degree is None:
         raise HTTPException(404, "Degree not found.")
+    require_degree_access(degree_id, user)  # KAN-60
     semester = None
     filters = [Course.degree_id == degree_id]
     if model is PublishedSession:

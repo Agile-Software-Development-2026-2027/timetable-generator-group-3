@@ -126,17 +126,28 @@ def auth_client(client, session, make_token):
     """auth_client("director") -> a TestClient logged in as a new user with that role.
 
     A teacher or student account is linked to a new record, or to the one passed:
-    auth_client("student", student=my_student).
+    auth_client("student", student=my_student). A director manages the degrees
+    passed: auth_client("director", degree_ids=[course.degree_id]).
     """
 
-    def _auth_client(role, *, teacher=None, student=None):
+    def _auth_client(role, *, teacher=None, student=None, degree_ids=()):
         user = AppUser(id=uuid.uuid4(), role=role, **linked_record(session, role, teacher, student))
+        # KAN-60: the degrees a director manages.
+        user.degrees = [session.get(Degree, degree_id) for degree_id in degree_ids]
         session.add(user)
         session.commit()
         token = make_token(user.id)
-        return TestClient(app, headers={"Authorization": f"Bearer {token}"})
+        test_client = TestClient(app, headers={"Authorization": f"Bearer {token}"})
+        test_client.user_id = user.id
+        return test_client
 
     return _auth_client
+
+
+@pytest.fixture()
+def director_client(auth_client):
+    """A director account with no degrees yet; tests assign the ones it manages (KAN-60)."""
+    return auth_client("director")
 
 
 @pytest.fixture()
@@ -159,6 +170,13 @@ def course(session):
     return course
 
 
+def manage_degrees(session, api, *degree_ids):
+    """KAN-60: let the director signed in on `api` manage these degrees."""
+    director = session.get(AppUser, api.user_id)
+    director.degrees.extend(session.get(Degree, degree_id) for degree_id in degree_ids)
+    session.commit()
+
+
 @pytest.fixture()
 def legacy_director_client(client, session, make_token):
     """Authenticate existing timetable tests as a director."""
@@ -166,4 +184,5 @@ def legacy_director_client(client, session, make_token):
     session.add(user)
     session.commit()
     client.headers["Authorization"] = f"Bearer {make_token(user.id)}"
+    client.user_id = user.id
     return client

@@ -196,7 +196,7 @@ def preflight_client(auth_client, session, course):
     )
     session.commit()
 
-    return auth_client("director")
+    return auth_client("director", degree_ids=[course.degree_id])
 
 
 def test_preflight_api_clean_dataset(preflight_client, course):
@@ -487,7 +487,7 @@ def test_preflight_sample_dataset_performance(auth_client, session):
 
     assert degree is not None
 
-    director = auth_client("director")
+    director = auth_client("director", degree_ids=[degree.id])
     url = f"/timetable/preflight?degree_id={degree.id}"
 
     durations = []

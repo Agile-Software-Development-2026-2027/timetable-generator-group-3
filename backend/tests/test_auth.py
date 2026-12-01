@@ -40,7 +40,11 @@ def test_director_token_returns_only_id_and_role(client, session, make_token):
     response = _get_me(client, make_token(user.id))
 
     assert response.status_code == 200
-    assert response.json() == {"id": str(user.id), "role": "director"}
+    assert response.json() == {
+        "id": str(user.id),
+        "role": "director",
+        "degree_ids": [],
+    }
 
 
 @pytest.mark.parametrize("role,field", [("teacher", "teacher_id"), ("student", "student_id")])
@@ -175,3 +179,15 @@ def test_director_degree_relationship(session):
 
     assert len(saved_user.degrees) == 1
     assert saved_user.degrees[0].name == "Computer Science"
+
+
+def test_auth_me_returns_assigned_degree_ids(client, session, make_token):
+    user = _add_user(session, role="director")
+    degree = Degree(name="Computer Science")
+    user.degrees.append(degree)
+    session.commit()
+
+    response = _get_me(client, make_token(user.id))
+
+    assert response.status_code == 200
+    assert response.json()["degree_ids"] == [degree.id]

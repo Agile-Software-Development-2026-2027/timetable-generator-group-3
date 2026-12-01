@@ -12,7 +12,7 @@ from typing import Annotated, Any, Literal
 import jwt
 from fastapi import APIRouter, Depends, HTTPException
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
 from app.config import Settings, get_settings
@@ -34,6 +34,7 @@ bearer_scheme = HTTPBearer(auto_error=False)
 class CurrentUser(BaseModel):
     id: uuid.UUID
     role: Role
+    degree_ids: list[int] = Field(default_factory=list)
 
 
 def _not_authenticated() -> HTTPException:
@@ -103,7 +104,19 @@ def get_current_user(
     if user is None:
         raise HTTPException(403, "User has no role assigned")
 
-    return CurrentUser(id=user.id, role=user.role)
+    return CurrentUser(
+        id=user.id,
+        role=user.role,
+        degree_ids=[degree.id for degree in user.degrees] if user.role == "director" else [],
+    )
+
+def require_degree_access(
+    degree_id: int,
+    user: Annotated[CurrentUser, Depends(get_current_user)],
+) -> CurrentUser:
+    if user.role == "director" and degree_id not in user.degree_ids:
+        raise HTTPException(403, "You do not have access to this degree.")
+    return user
 
 
 def require_director(
@@ -115,11 +128,28 @@ def require_director(
     return user
 
 
-class AccountView(CurrentUser):
+def require_role(*allowed_roles: Role):
+    def role_checker(
+        user: Annotated[CurrentUser, Depends(get_current_user)],
+    ) -> CurrentUser:
+        if user.role not in allowed_roles:
+            raise HTTPException(
+                403, "You do not have permission to perform this action."
+            )
+        return user
+
+    return role_checker
+
+
+class AccountView(BaseModel):
     """GET /auth/me: the caller plus the record their account is linked to (KAN-69)."""
 
+    id: uuid.UUID
+    role: Role
     teacher_id: int | None = None
     student_id: int | None = None
+    # Only directors have degrees (KAN-60).
+    degree_ids: list[int] | None = None
 
 
 def _account(user: CurrentUser, session: Session) -> AppUser:
@@ -127,14 +157,20 @@ def _account(user: CurrentUser, session: Session) -> AppUser:
     return session.get(AppUser, user.id)
 
 
-# teacher_id and student_id are left out when empty, as in the KAN-44 contract.
+# teacher_id, student_id and degree_ids are left out when empty, as in the KAN-44 contract.
 @router.get("/me", response_model=AccountView, response_model_exclude_none=True)
 def read_current_user(
     user: Annotated[CurrentUser, Depends(get_current_user)],
     session: Annotated[Session, Depends(get_session)],
 ) -> AccountView:
     account = _account(user, session)
-    return AccountView(**user.model_dump(), teacher_id=account.teacher_id, student_id=account.student_id)
+    return AccountView(
+        id=user.id,
+        role=user.role,
+        teacher_id=account.teacher_id,
+        student_id=account.student_id,
+        degree_ids=user.degree_ids if user.role == "director" else None,
+    )
 
 
 def get_current_teacher(

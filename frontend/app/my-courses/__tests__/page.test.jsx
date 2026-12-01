@@ -9,6 +9,8 @@ import MyCoursesPage from "../page.jsx";
 import {
   fetchStudentCourses,
   fetchAvailableCourses,
+  fetchStudentSessions,
+  fetchAvailableCourseSessions,
   addExtraCourse,
   removeExtraCourse,
 } from "../../../lib/student-api.js";
@@ -22,6 +24,8 @@ vi.mock("../../components/app-shell.jsx", () => ({
 vi.mock("../../../lib/student-api.js", () => ({
   fetchStudentCourses: vi.fn(),
   fetchAvailableCourses: vi.fn(),
+  fetchStudentSessions: vi.fn(),
+  fetchAvailableCourseSessions: vi.fn(),
   addExtraCourse: vi.fn(),
   removeExtraCourse: vi.fn(),
 }));
@@ -52,6 +56,8 @@ beforeEach(() => {
   vi.resetAllMocks();
   fetchStudentCourses.mockResolvedValue([assigned]);
   fetchAvailableCourses.mockResolvedValue([elective]);
+  fetchStudentSessions.mockResolvedValue([]);
+  fetchAvailableCourseSessions.mockResolvedValue([]);
   addExtraCourse.mockResolvedValue(null);
   removeExtraCourse.mockResolvedValue(null);
 });

@@ -14,6 +14,7 @@ PREFIX = "/students/me"
 ROUTES = [
     ("GET", "/courses", {}),
     ("GET", "/available-courses", {}),
+    ("GET", "/available-courses/sessions", {}),
     ("POST", "/enrollments", {"json": {"course_id": 1}}),
     ("DELETE", "/enrollments/1", {}),
     ("GET", "/timetable-status", {}),
@@ -174,6 +175,28 @@ def test_only_personal_published_sessions(session, personal_client, personal_dat
     assert response.headers["X-Total-Count"] == "1"
     assert [row["course_id"] for row in response.json()] == [course.id]
     assert response.json()[0]["weekday"] == 0
+
+
+def test_available_course_sessions_show_when_electives_meet(
+    session, personal_client, personal_data,
+):
+    _, _, course, extra, _ = personal_data
+    for record, day in ((course, 0), (extra, 2)):
+        session.add(PublishedSession(
+            degree_id=record.degree_id, course_id=record.id,
+            weekday=day, start_time=time(9), end_time=time(10),
+        ))
+    # A draft session of the elective is not published yet, so it is not shown.
+    session.add(ScheduleSession(
+        course_id=extra.id, weekday=3, start_time=time(11), end_time=time(12),
+    ))
+    session.commit()
+
+    response = personal_client.get(PREFIX + "/available-courses/sessions")
+
+    assert response.status_code == 200
+    assert [(row["course_id"], row["weekday"]) for row in response.json()] == [(extra.id, 2)]
+    assert response.json()[0]["course_name"] == "Statistics"
 
 
 def test_personal_timetable_pagination(session, personal_client, personal_data):

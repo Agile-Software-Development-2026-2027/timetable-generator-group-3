@@ -65,3 +65,24 @@ def list_student_published_sessions(
         session_view(record, degree_name)
         for record, degree_name in rows
     ], int(total or 0)
+
+
+def list_available_course_sessions(
+    session: Session,
+    student: Student,
+) -> list[SessionView]:
+    """Published sessions of the courses the student could still add.
+
+    Lets the student see when an elective meets, and whether it clashes with
+    their own week, before adding it.
+    """
+    rows = session.execute(
+        sessions_query(PublishedSession)
+        .where(PublishedSession.course_id.not_in(student_course_ids_query(student)))
+        .order_by(
+            PublishedSession.weekday,
+            PublishedSession.start_time,
+            PublishedSession.id,
+        )
+    )
+    return [session_view(record, degree_name) for record, degree_name in rows]

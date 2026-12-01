@@ -20,6 +20,7 @@ from app.student_schemas import (
 )
 from app.student_timetable import (
     has_student_timetable_publication,
+    list_available_course_sessions,
     list_student_published_sessions,
 )
 from app.timetable import DEFAULT_PAGE_SIZE, MAX_PAGE_SIZE, SessionView
@@ -66,6 +67,15 @@ def read_available_courses(
         AvailableCourseView.model_validate(course)
         for course in session.scalars(query).all()
     ]
+
+
+@router.get("/available-courses/sessions", response_model=list[SessionView])
+def read_available_course_sessions(
+    session: Database,
+    student: CurrentStudent,
+) -> list[SessionView]:
+    """When each course the student could add meets, in the published timetable."""
+    return list_available_course_sessions(session, student)
 
 
 @router.post("/enrollments", response_model=EnrollmentView, status_code=201)

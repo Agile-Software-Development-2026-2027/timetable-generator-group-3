@@ -115,6 +115,8 @@ export default function StudentTimetableContent({
           {showCourses && <CoursesPanel
             courses={data.courses}
             availableCourses={data.availableCourses}
+            mySessions={data.mySessions ?? []}
+            publishedSessions={data.publishedSessions ?? []}
             loading={loading}
             onAdd={(courseId) => updateEnrollment(addCourse, courseId)}
             onRemove={(courseId) => updateEnrollment(removeCourse, courseId)}

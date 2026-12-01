@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import MyCoursesPanel from "../my-courses-panel.jsx";
 
 const assigned = { id: 1, name: "Databases", is_extra: false };
@@ -37,20 +37,13 @@ afterEach(() => {
 });
 
 describe("MyCoursesPanel", () => {
-  it("uses the KAN-75 panel and section design", () => {
+  it("shows both sections as course cards with a summary", () => {
     const { container } = setup();
 
-    expect(screen.getByRole("region", {
-      name: "Your courses",
-    })).toHaveClass("room-table-panel");
-
-    expect(screen.getByText("2 courses")).toHaveClass("catalogue-total");
-    expect(screen.getByRole("heading", {
-      name: "Elective courses",
-    })).toHaveClass("slot-section-title");
-
-    expect(container.querySelector(".room-table-toolbar")).not.toBeNull();
-    expect(container.querySelector(".list-group")).toBeNull();
+    expect(screen.getByRole("region", { name: "Your courses" })).toHaveClass("my-courses-section");
+    expect(screen.getByRole("region", { name: "Elective courses" })).toBeInTheDocument();
+    expect(container.querySelectorAll(".course-card")).toHaveLength(3);
+    expect(screen.getByText("Assigned")).toBeInTheDocument();
     expect(container.querySelector(".alert")).toBeNull();
   });
 
@@ -60,7 +53,7 @@ describe("MyCoursesPanel", () => {
     expect(screen.getByRole("heading", { name: "Your courses" })).toBeInTheDocument();
     expect(screen.getByText("Databases")).toBeInTheDocument();
     expect(screen.getByText("Statistics")).toBeInTheDocument();
-    expect(screen.getByText("2 courses")).toBeInTheDocument();
+    expect(screen.getByRole("region", { name: "Your courses" })).toHaveTextContent("2 courses");
   });
 
   it("does not allow removal of assigned courses", () => {
@@ -204,5 +197,59 @@ describe("MyCoursesPanel", () => {
 
     expect(addButton()).toBeDisabled();
     expect(removeButton()).toBeDisabled();
+  });
+
+});
+
+describe("MyCoursesPanel schedules and clashes", () => {
+  const slot = (id, courseId, courseName, weekday, start, end) => ({
+    id, course_id: courseId, course_name: courseName, weekday,
+    start_time: `${start}:00`, end_time: `${end}:00`, room_code: "MT1",
+  });
+  const mySessions = [slot(1, 1, "Databases", 0, "09:00", "11:00")];
+
+  it("shows when each course meets", () => {
+    setup({ mySessions, publishedSessions: [slot(2, 3, "Computer Networks", 2, "14:00", "16:00")] });
+
+    expect(screen.getByText("Mon 09:00–11:00")).toBeInTheDocument();
+    expect(screen.getByText("Wed 14:00–16:00")).toBeInTheDocument();
+    expect(screen.getByText("Fits your timetable")).toBeInTheDocument();
+  });
+
+  it("warns about a clash and asks before adding the elective", async () => {
+    const { onAdd } = setup({
+      mySessions, publishedSessions: [slot(2, 3, "Computer Networks", 0, "10:00", "12:00")],
+    });
+
+    expect(screen.getByText("Clashes with Databases")).toBeInTheDocument();
+    expect(screen.getByText("Mon 10:00–12:00 overlaps Databases (Mon 09:00–11:00)")).toBeInTheDocument();
+
+    fireEvent.click(addButton());
+    const dialog = screen.getByRole("dialog", { name: "Computer Networks clashes with your timetable" });
+    expect(onAdd).not.toHaveBeenCalled();
+
+    fireEvent.click(within(dialog).getByRole("button", { name: "Cancel" }));
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(onAdd).not.toHaveBeenCalled();
+
+    fireEvent.click(addButton());
+    fireEvent.click(screen.getByRole("button", { name: "Add anyway" }));
+    await waitFor(() => expect(onAdd).toHaveBeenCalledWith(3));
+  });
+
+  it("says when an elective is not scheduled yet", () => {
+    setup({ mySessions });
+
+    expect(screen.getAllByText("Not scheduled yet").length).toBeGreaterThan(0);
+    expect(screen.queryByText(/Clashes with/)).toBeNull();
+  });
+
+  it("filters the electives by name", () => {
+    setup({ availableCourses: [...availableCourses, { id: 4, name: "Algorithms" }] });
+
+    fireEvent.change(screen.getByRole("searchbox", { name: "Search electives" }), { target: { value: "netw" } });
+
+    expect(addButton()).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Add Algorithms" })).toBeNull();
   });
 });

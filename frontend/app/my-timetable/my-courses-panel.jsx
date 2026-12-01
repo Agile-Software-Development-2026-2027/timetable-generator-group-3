@@ -1,58 +1,69 @@
 "use client";
 
 import { useEffect, useId, useRef, useState } from "react";
-import { AlertTriangle, CalendarClock, CheckCircle2, Plus, Search, Trash2 } from "lucide-react";
+import { Search } from "lucide-react";
 import { LoadingText } from "../components/loading.jsx";
 import { getCourseColors } from "../calendar/sessions.mjs";
-import { clashesFor, sessionsByCourse, slotLabel } from "./course-schedule.mjs";
+import { clashesFor, overlaps, sessionsByCourse, slotLabel } from "./course-schedule.mjs";
 
-function initialsOf(name) {
-  return name.trim().split(/\s+/).slice(0, 2).map((word) => word[0]).join("").toUpperCase();
-}
+// The week strip covers Monday to Friday, 08:00 to 20:00.
+const STRIP_DAYS = ["M", "T", "W", "T", "F"];
+const STRIP_START = 8 * 60;
+const STRIP_END = 20 * 60;
 
-// When the course meets, as small chips; or a note when it is not scheduled yet.
-function ScheduleChips({ sessions }) {
-  if (!sessions.length) return <p className="course-card-unscheduled">Not scheduled yet</p>;
-  return <ul className="course-card-slots" aria-label="Weekly schedule">
+const minutesOf = (text) => {
+  const [hours, mins] = text.split(":").map(Number);
+  return hours * 60 + mins;
+};
+
+// Times and rooms, one line per weekly class, like a printed timetable.
+function Slots({ sessions }) {
+  if (!sessions.length) return <p className="course-row-slots course-row-unscheduled">Not scheduled yet</p>;
+  return <ul className="course-row-slots" aria-label="Weekly schedule">
     {sessions.map((session) => <li key={session.id}>
-      <CalendarClock size={12} aria-hidden="true" />{slotLabel(session)}
-      {session.room_code && <span className="course-card-room">{session.room_code}</span>}
+      <span>{slotLabel(session)}</span>
+      {session.room_code && <span className="course-row-room">{session.room_code}</span>}
     </li>)}
   </ul>;
 }
 
-function CourseCard({ course, tag, sessions, children, footer, tone }) {
-  const [background, color] = getCourseColors(course.id);
-  return <li className={`course-card${tone ? ` course-card-${tone}` : ""}`}
-    style={{ "--course-background": background, "--course-color": color }}>
-    <div className="course-card-head">
-      <span className="course-card-icon" aria-hidden="true">{initialsOf(course.name)}</span>
-      <div className="course-card-title">
-        <h3>{course.name}</h3>
-        <span className="course-card-tag">{tag}</span>
+// A small Monday to Friday picture of the week: the student's classes in grey, this
+// elective on top in dark grey, and every hour where the two meet in bordeaux.
+function WeekStrip({ sessions, mySessions }) {
+  const block = (session) => {
+    const start = Math.max(minutesOf(session.start_time), STRIP_START);
+    const end = Math.min(minutesOf(session.end_time), STRIP_END);
+    const span = STRIP_END - STRIP_START;
+    return { top: `${((start - STRIP_START) / span) * 100}%`, height: `${((end - start) / span) * 100}%` };
+  };
+  const clashing = new Set(sessions.filter((session) => mySessions.some((mine) => overlaps(session, mine)))
+    .map((session) => session.id));
+
+  return <div className="week-strip" aria-hidden="true">
+    {STRIP_DAYS.map((label, weekday) => <div key={weekday} className="week-strip-day">
+      <div className="week-strip-track">
+        {mySessions.filter((session) => session.weekday === weekday).map((session) => (
+          <i key={`mine-${session.id}`} className="week-strip-mine" style={block(session)} />
+        ))}
+        {sessions.filter((session) => session.weekday === weekday).map((session) => (
+          <i key={session.id} className={clashing.has(session.id) ? "week-strip-clash" : "week-strip-course"}
+            style={block(session)} />
+        ))}
       </div>
-      {children}
-    </div>
-    <ScheduleChips sessions={sessions} />
-    {footer}
-  </li>;
+      <span>{label}</span>
+    </div>)}
+  </div>;
 }
 
-// Whether an elective fits the student's week: fits, or clashes (with which classes).
-function FitStatus({ sessions, clashes }) {
+function Fit({ sessions, clashes }) {
   if (!sessions.length) return null;
-  if (!clashes.length) {
-    return <p className="course-fit course-fit-ok"><CheckCircle2 size={14} aria-hidden="true" />
-      Fits your timetable</p>;
-  }
-  const courses = [...new Set(clashes.map((clash) => clash.with.course_name))];
-  return <div className="course-fit course-fit-clash">
-    <p><AlertTriangle size={14} aria-hidden="true" />
-      Clashes with {courses.join(", ")}</p>
-    <ul>{clashes.map((clash, index) => <li key={index}>
-      {slotLabel(clash.session)} overlaps {clash.with.course_name} ({slotLabel(clash.with)})
-    </li>)}</ul>
-  </div>;
+  if (!clashes.length) return <p className="course-fit course-fit-ok">Fits your week</p>;
+  const first = clashes[0];
+  const more = clashes.length - 1;
+  return <p className="course-fit course-fit-clash">
+    Clashes with {first.with.course_name} on {slotLabel(first.session)}
+    {more > 0 && ` and ${more} more ${more === 1 ? "time" : "times"}`}
+  </p>;
 }
 
 function ClashDialog({ course, clashes, busy, onCancel, onConfirm }) {
@@ -67,22 +78,26 @@ function ClashDialog({ course, clashes, busy, onCancel, onConfirm }) {
     onMouseDown={(event) => { if (event.target === event.currentTarget) onCancel(); }}>
     <section className="generation-confirm-dialog course-clash-dialog" role="dialog" aria-modal="true"
       aria-labelledby={titleId}>
-      <span className="course-clash-icon" aria-hidden="true"><AlertTriangle size={20} /></span>
       <h2 id={titleId}>{course.name} clashes with your timetable</h2>
-      <p>These classes are at the same time as classes you already have:</p>
+      <p>It meets at the same time as classes you already have</p>
       <ul className="course-clash-list">
         {clashes.map((clash, index) => <li key={index}>
-          <strong>{slotLabel(clash.session)}</strong> overlaps <strong>{clash.with.course_name}</strong>
-          {" "}({slotLabel(clash.with)})
+          <span className="course-clash-time">{slotLabel(clash.session)}</span>
+          <span>overlaps {clash.with.course_name}, {slotLabel(clash.with)}</span>
         </li>)}
       </ul>
-      <p className="text-secondary small">You can still add it, but you will not be able to attend both.</p>
+      <p className="course-clash-note">You can still add it, but you will not be able to attend both</p>
       <div className="generation-confirm-actions">
         <button type="button" className="btn btn-light" autoFocus onClick={onCancel}>Cancel</button>
         <button type="button" className="btn btn-campus" disabled={busy} onClick={onConfirm}>Add anyway</button>
       </div>
     </section>
   </div>;
+}
+
+function CourseDot({ course }) {
+  const [, color] = getCourseColors(course.id);
+  return <i className="course-row-dot" style={{ background: color }} aria-hidden="true" />;
 }
 
 export default function MyCoursesPanel({
@@ -110,7 +125,6 @@ export default function MyCoursesPanel({
   const mine = sessionsByCourse(mySessions);
   const published = sessionsByCourse(publishedSessions);
   const sessionsOf = (course) => mine.get(course.id) ?? published.get(course.id) ?? [];
-  const electives = courses.filter((course) => course.is_extra).length;
 
   async function runOperation(operation) {
     if (pending.current || loading) return;
@@ -159,31 +173,33 @@ export default function MyCoursesPanel({
       {error && <div className="slot-card mb-3 text-danger py-2" role="alert">{error}</div>}
 
       <section className="my-courses-section" aria-labelledby={headingId}>
-        <div className="my-courses-section-head">
-          <div>
-            <h2 id={headingId}>Your courses</h2>
-            <p>Assigned by your degree programme and year, plus the electives you added.</p>
-          </div>
-          <div className="my-courses-stats" aria-live="polite">
-            <span><strong>{courses.length}</strong> {courses.length === 1 ? "course" : "courses"}</span>
-            <span><strong>{electives}</strong> {electives === 1 ? "elective" : "electives"}</span>
-            <span><strong>{mySessions.length}</strong> {mySessions.length === 1 ? "class" : "classes"} a week</span>
-          </div>
-        </div>
+        <header className="my-courses-head">
+          <h2 id={headingId}>Your courses</h2>
+          <p className="my-courses-meta" aria-live="polite">
+            {courses.length} {courses.length === 1 ? "course" : "courses"},{" "}
+            {mySessions.length} {mySessions.length === 1 ? "class" : "classes"} a week
+          </p>
+        </header>
 
         {courses.length ? (
-          <ul className="course-grid">
+          <ul className="course-list">
             {courses.map((course) => (
-              <CourseCard key={course.id} course={course} sessions={sessionsOf(course)}
-                tag={course.is_extra ? "Elective" : "Assigned"}>
-                {course.is_extra && (
-                  <button type="button" className="course-card-remove" aria-label={`Remove ${course.name}`}
-                    title="Remove from my timetable"
-                    disabled={busy || typeof onRemove !== "function"} onClick={() => removeCourse(course)}>
-                    <Trash2 size={15} aria-hidden="true" />
-                  </button>
-                )}
-              </CourseCard>
+              <li key={course.id} className="course-row">
+                <CourseDot course={course} />
+                <div className="course-row-name">
+                  <h3>{course.name}</h3>
+                  <p>{course.is_extra ? "Elective you added" : "Assigned by your degree"}</p>
+                </div>
+                <Slots sessions={sessionsOf(course)} />
+                <div className="course-row-action">
+                  {course.is_extra && (
+                    <button type="button" className="course-row-remove" aria-label={`Remove ${course.name}`}
+                      disabled={busy || typeof onRemove !== "function"} onClick={() => removeCourse(course)}>
+                      Remove
+                    </button>
+                  )}
+                </div>
+              </li>
             ))}
           </ul>
         ) : (
@@ -192,38 +208,45 @@ export default function MyCoursesPanel({
       </section>
 
       <section className="my-courses-section" aria-labelledby={electiveHeadingId}>
-        <div className="my-courses-section-head">
-          <div>
-            <h2 id={electiveHeadingId}>Elective courses</h2>
-            <p>See when each elective meets and whether it fits your week before adding it.</p>
-          </div>
+        <header className="my-courses-head">
+          <h2 id={electiveHeadingId}>Elective courses</h2>
           {choices.length > 0 && <label className="my-courses-search">
-            <Search size={14} aria-hidden="true" />
+            <Search size={16} strokeWidth={1.5} aria-hidden="true" />
             <span className="visually-hidden">Search electives</span>
-            <input type="search" value={search} placeholder="Search electives"
+            <input type="search" value={search} placeholder="Search"
               onChange={(event) => setSearch(event.target.value)} />
           </label>}
-        </div>
+        </header>
+        {choices.length > 0 && <p className="my-courses-key" aria-hidden="true">
+          <span><i className="week-strip-mine" />Your classes</span>
+          <span><i className="week-strip-course" />Elective</span>
+          <span><i className="week-strip-clash" />Clash</span>
+        </p>}
 
         {!choices.length ? (
           <p className="my-courses-empty">No additional courses available.</p>
         ) : !shownChoices.length ? (
-          <p className="my-courses-empty">No electives match “{search.trim()}”.</p>
+          <p className="my-courses-empty">No electives match “{search.trim()}”</p>
         ) : (
-          <ul className="course-grid">
+          <ul className="course-list">
             {shownChoices.map((course) => {
               const sessions = published.get(course.id) ?? [];
               const clashes = clashesFor(sessions, mySessions);
-              return <CourseCard key={course.id} course={course} sessions={sessions} tag="Elective"
-                tone={clashes.length ? "clash" : undefined}
-                footer={<div className="course-card-footer">
-                  <FitStatus sessions={sessions} clashes={clashes} />
-                  <button type="button" className="btn btn-sm course-card-add" aria-label={`Add ${course.name}`}
+              return <li key={course.id} className="course-row course-row-elective">
+                <CourseDot course={course} />
+                <div className="course-row-name">
+                  <h3>{course.name}</h3>
+                  <Fit sessions={sessions} clashes={clashes} />
+                </div>
+                <WeekStrip sessions={sessions} mySessions={mySessions} />
+                <Slots sessions={sessions} />
+                <div className="course-row-action">
+                  <button type="button" className="btn course-row-add" aria-label={`Add ${course.name}`}
                     disabled={busy || typeof onAdd !== "function"} onClick={() => requestAdd(course)}>
-                    <Plus size={14} aria-hidden="true" />
-                    Add to my timetable
+                    Add
                   </button>
-                </div>} />;
+                </div>
+              </li>;
             })}
           </ul>
         )}

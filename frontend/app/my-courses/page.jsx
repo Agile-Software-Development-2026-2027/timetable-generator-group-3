@@ -30,7 +30,7 @@ export default function MyCoursesPage() {
     <StudentPage
       current="/my-courses"
       title="My courses"
-      description="Your enrolled courses and available electives."
+      description="Your courses this year and the electives you can add"
       view="courses"
       CoursesPanel={MyCoursesPanel}
       loadData={loadCourses}

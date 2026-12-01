@@ -853,51 +853,71 @@ body { background: var(--unical-pale-grey); color: var(--unical-dark-grey); }
 .teacher-schedule .fc-day-today { background: none !important; }
 .teacher-schedule .schedule-list-day { background: none !important; color: #383838 !important; box-shadow: none !important; font-weight: 400 !important; }
 
-/* My courses: two sections of course cards. Each card says when the course meets;
-   electives also say whether they fit the student's week. */
-.my-courses { display: grid; gap: 1.75rem; }
-.my-courses-section { padding: 1.4rem 1.5rem 1.5rem; border: 1px solid #e8edef; border-radius: 14px; background: #fff; box-shadow: 0 10px 26px rgba(26, 75, 94, .05); }
-.my-courses-section-head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 1rem 1.5rem; margin-bottom: 1.2rem; }
-.my-courses-section-head h2 { margin: 0 0 .3rem; color: #30383b; font-size: 1.1rem; font-weight: 700; letter-spacing: -.01em; }
-.my-courses-section-head p { max-width: 60ch; margin: 0; color: #7d898e; font-size: .85rem; }
-.my-courses-stats { display: flex; flex-wrap: wrap; gap: .5rem; }
-.my-courses-stats span { padding: .35rem .75rem; border-radius: 999px; background: #f3f5f5; color: #69757b; font-size: .78rem; font-weight: 600; }
-.my-courses-stats strong { color: #30383b; font-variant-numeric: tabular-nums; }
-.my-courses-search { display: flex; align-items: center; gap: .45rem; min-width: min(100%, 260px); padding: 0 .75rem; border: 1px solid #e3e8ea; border-radius: 9px; background: #fbfcfc; color: #8f9a9f; }
-.my-courses-search:focus-within { border-color: #b71918; box-shadow: 0 0 0 3px rgba(183, 25, 24, .12); }
-.my-courses-search input { flex: 1; min-width: 0; height: 36px; border: 0; background: none; color: #30383b; font-size: .86rem; outline: none; }
-.my-courses-empty { margin: 0; padding: 1.25rem; border: 1px dashed #dfe4e6; border-radius: 10px; color: #7d898e; font-size: .88rem; text-align: center; }
+/* My courses (unslop pass): ruled lists on neutral surfaces. Times and rooms are set in
+   mono like a printed timetable. Colour is kept for meaning: a small dot per course and,
+   in each elective's week strip, Unical bordeaux where it clashes with the student's week. */
+.my-courses {
+  --mc-text: #171717; --mc-text-2: #525252; --mc-muted: #737373;
+  --mc-line: rgba(23, 23, 23, .08); --mc-raised: #f4f4f5; --mc-accent: #9f1716;
+  --mc-ease: cubic-bezier(.22, 1, .36, 1);
+  display: grid; gap: 32px; color: var(--mc-text);
+}
+.my-courses-section { padding: 24px 24px 8px; border: 1px solid var(--mc-line); border-radius: 16px; background: #fff; box-shadow: 0 1px 2px rgba(0, 0, 0, .04); }
+.my-courses-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 24px; min-height: 36px; margin-bottom: 8px; }
+.my-courses-head h2 { margin: 0; font-size: 18px; font-weight: 500; line-height: 24px; color: var(--mc-text); }
+.my-courses-meta { margin: 0; font-family: var(--font-mono), ui-monospace, monospace; font-size: 12px; line-height: 16px; color: var(--mc-muted); font-variant-numeric: tabular-nums; }
+.my-courses-search { display: flex; align-items: center; gap: 8px; width: min(100%, 240px); height: 36px; padding: 0 12px; border: 1px solid var(--mc-line); border-radius: 8px; background: var(--mc-raised); color: var(--mc-muted); transition: border-color 150ms var(--mc-ease), background-color 150ms var(--mc-ease); }
+.my-courses-search:focus-within { border-color: rgba(23, 23, 23, .24); background: #fff; }
+.my-courses-search input { flex: 1; min-width: 0; border: 0; background: none; color: var(--mc-text); font-size: 14px; outline: none; }
+.my-courses-key { display: flex; gap: 16px; margin: 0 0 8px; font-size: 12px; line-height: 16px; color: var(--mc-muted); }
+.my-courses-key span { display: inline-flex; align-items: center; gap: 6px; }
+.my-courses-key i { display: inline-block; width: 8px; height: 8px; border-radius: 2px; }
+.my-courses-empty { margin: 8px 0 16px; padding: 20px; border: 1px dashed var(--mc-line); border-radius: 12px; font-size: 14px; color: var(--mc-muted); text-align: center; }
 
-.course-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: .9rem; margin: 0; padding: 0; list-style: none; }
-.course-card { display: flex; flex-direction: column; gap: .75rem; padding: 1rem 1.05rem; border: 1px solid #e8edef; border-top: 3px solid var(--course-color); border-radius: 12px; background: #fff; transition: box-shadow .15s ease, transform .15s ease; }
-.course-card:hover { box-shadow: 0 8px 22px rgba(26, 45, 54, .08); }
-.course-card-head { display: flex; align-items: flex-start; gap: .75rem; }
-.course-card-icon { display: grid; flex: 0 0 40px; width: 40px; height: 40px; place-items: center; border-radius: 10px; background: var(--course-background); color: var(--course-color); font-size: .8rem; font-weight: 700; }
-.course-card-title { flex: 1; min-width: 0; }
-.course-card-title h3 { margin: 0 0 .25rem; color: #30383b; font-size: .95rem; font-weight: 700; line-height: 1.3; overflow-wrap: anywhere; }
-.course-card-tag { display: inline-block; padding: .1rem .5rem; border-radius: 999px; background: var(--course-background); color: var(--course-color); font-size: .7rem; font-weight: 700; }
-.course-card-remove { display: grid; flex: 0 0 auto; width: 32px; height: 32px; place-items: center; border: 1px solid #ecdcdc; border-radius: 8px; background: #fff; color: #a03131; }
-.course-card-remove:hover:not(:disabled) { background: #fbf0f0; border-color: #d9a9a9; }
-.course-card-remove:focus-visible { outline: 3px solid rgba(183, 25, 24, .3); outline-offset: 1px; }
-.course-card-slots { display: flex; flex-wrap: wrap; gap: .35rem; margin: 0; padding: 0; list-style: none; }
-.course-card-slots li { display: inline-flex; align-items: center; gap: .35rem; padding: .25rem .55rem; border-radius: 7px; background: #f4f6f7; color: #4b5559; font-size: .76rem; font-weight: 600; font-variant-numeric: tabular-nums; }
-.course-card-room { padding-left: .35rem; border-left: 1px solid #d6dcde; color: #7d898e; font-weight: 500; }
-.course-card-unscheduled { margin: 0; color: #9aa4a8; font-size: .78rem; font-style: italic; }
-.course-card-footer { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .6rem; margin-top: auto; padding-top: .75rem; border-top: 1px solid #f0f2f3; }
-.course-card-add { display: inline-flex; align-items: center; gap: .35rem; margin-left: auto; border: 1px solid #b71918; border-radius: 8px; background: #fff; color: #b71918; font-weight: 600; }
-.course-card-add:hover:not(:disabled) { background: #b71918; color: #fff; }
+.course-list { margin: 0; padding: 0; list-style: none; }
+.course-row { display: grid; grid-template-columns: 8px minmax(0, 1fr) minmax(200px, auto) 88px; align-items: center; gap: 16px; padding: 16px 0; border-top: 1px solid var(--mc-line); }
+.course-row-elective { grid-template-columns: 8px minmax(0, 1fr) auto minmax(200px, auto) 88px; }
+.course-row-dot { width: 8px; height: 8px; border-radius: 50%; align-self: start; margin-top: 7px; }
+.course-row-name { min-width: 0; }
+.course-row-name h3 { margin: 0 0 4px; font-size: 15px; font-weight: 500; line-height: 22px; color: var(--mc-text); overflow-wrap: anywhere; }
+.course-row-name p { margin: 0; font-size: 13px; line-height: 20px; color: var(--mc-muted); }
+.course-row-slots { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; font-family: var(--font-mono), ui-monospace, monospace; font-size: 12px; line-height: 16px; color: var(--mc-text-2); font-variant-numeric: tabular-nums; }
+.course-row-slots li { display: flex; gap: 12px; white-space: nowrap; }
+.course-row-room { color: var(--mc-muted); }
+.course-row-unscheduled { font-family: inherit; font-size: 13px; color: var(--mc-muted); }
+.course-row-action { display: flex; justify-content: flex-end; }
+.course-row-remove { height: 32px; padding: 0 8px; border: 0; border-radius: 8px; background: none; font-size: 13px; color: var(--mc-muted); transition: color 150ms var(--mc-ease), background-color 150ms var(--mc-ease); }
+.course-row-remove:hover:not(:disabled) { background: var(--mc-raised); color: var(--mc-accent); }
+.course-row-add { height: 32px; padding: 0 16px; border: 1px solid var(--mc-line); border-radius: 8px; background: var(--mc-raised); font-size: 13px; font-weight: 500; color: var(--mc-text); transition: background-color 150ms var(--mc-ease), border-color 150ms var(--mc-ease); }
+.course-row-add:hover:not(:disabled) { border-color: rgba(23, 23, 23, .2); background: #ebebed; color: var(--mc-text); }
+.course-row-add:active:not(:disabled) { transform: scale(.98); }
+.course-row-remove:focus-visible, .course-row-add:focus-visible { outline: 2px solid var(--mc-accent); outline-offset: 2px; }
 
-.course-fit { margin: 0; font-size: .78rem; font-weight: 600; }
-.course-fit p { margin: 0; }
-.course-fit-ok, .course-fit-clash p { display: inline-flex; align-items: center; gap: .35rem; }
-.course-fit-ok { color: #2f6b43; }
-.course-fit-clash { flex-basis: 100%; padding: .55rem .7rem; border-radius: 8px; background: #fdf5e7; color: #8a6113; }
-.course-fit-clash ul { margin: .3rem 0 0; padding-left: 1.2rem; font-weight: 500; }
-.course-card-clash { border-color: #f0dfbd; }
+.course-fit { margin: 0; font-size: 13px; line-height: 20px; }
+.course-fit-ok { color: var(--mc-muted); }
+.course-fit-clash { color: var(--mc-accent); }
 
-.course-clash-dialog h2 { margin: .75rem 0 .5rem; color: #30383b; font-size: 1.15rem; font-weight: 700; }
-.course-clash-icon { display: inline-grid; width: 42px; height: 42px; place-items: center; border-radius: 12px; background: #fdf0d8; color: #a26c0e; }
-.course-clash-list { margin: 0 0 .9rem; padding: .7rem .9rem .7rem 2rem; border-radius: 10px; background: #fbf8f1; color: #4b5559; font-size: .88rem; }
-.course-clash-list li + li { margin-top: .3rem; }
-@media (prefers-reduced-motion: reduce) { .course-card { transition: none; } }
-.course-clash-dialog .generation-confirm-actions .btn { min-height: 40px; padding: 0 1rem; font-size: .85rem; font-weight: 700; }
+/* Monday to Friday, 08:00 to 20:00, one thin column per day. */
+.week-strip { display: flex; gap: 4px; }
+.week-strip-day { display: grid; justify-items: center; gap: 4px; }
+.week-strip-day span { font-family: var(--font-mono), ui-monospace, monospace; font-size: 11px; line-height: 12px; color: var(--mc-muted); }
+.week-strip-track { position: relative; width: 16px; height: 56px; border-radius: 3px; background: var(--mc-raised); overflow: hidden; }
+.week-strip-track i { position: absolute; left: 0; right: 0; border-radius: 2px; }
+.week-strip-mine { background: #c4c4c9; }
+.week-strip-course { background: #52525b; }
+.week-strip-clash { background: var(--mc-accent); }
+
+.course-clash-dialog h2 { margin: 0 0 8px; font-size: 18px; font-weight: 500; line-height: 24px; color: #171717; }
+.course-clash-dialog > p { margin: 0 0 16px; font-size: 14px; color: #525252; }
+.course-clash-list { display: grid; gap: 8px; margin: 0 0 16px; padding: 12px 16px; border: 1px solid rgba(23, 23, 23, .08); border-radius: 10px; list-style: none; font-size: 13px; color: #525252; }
+.course-clash-list li { display: flex; flex-wrap: wrap; gap: 4px 12px; }
+.course-clash-time { font-family: var(--font-mono), ui-monospace, monospace; font-size: 12px; color: #9f1716; }
+.course-clash-dialog .course-clash-note { margin-bottom: 0; font-size: 13px; color: #737373; }
+.campus-app .course-clash-dialog .generation-confirm-actions .btn, .course-clash-dialog .generation-confirm-actions .btn { height: 36px; padding: 0 16px; border-radius: 8px; font-size: 14px; font-weight: 500; }
+
+@media (max-width: 991px) {
+  .course-row, .course-row-elective { grid-template-columns: 8px minmax(0, 1fr) 88px; }
+  .course-row .course-row-slots, .course-row-elective .week-strip { grid-column: 2 / 3; }
+  .course-row-action { grid-column: 3; grid-row: 1; }
+}
+@media (prefers-reduced-motion: reduce) { .course-row-add:active:not(:disabled) { transform: none; } }

@@ -42,8 +42,9 @@ describe("MyCoursesPanel", () => {
 
     expect(screen.getByRole("region", { name: "Your courses" })).toHaveClass("my-courses-section");
     expect(screen.getByRole("region", { name: "Elective courses" })).toBeInTheDocument();
-    expect(container.querySelectorAll(".course-card")).toHaveLength(3);
-    expect(screen.getByText("Assigned")).toBeInTheDocument();
+    expect(container.querySelectorAll(".course-row")).toHaveLength(3);
+    expect(screen.getByText("Assigned by your degree")).toBeInTheDocument();
+    expect(screen.getByText("Elective you added")).toBeInTheDocument();
     expect(container.querySelector(".alert")).toBeNull();
   });
 
@@ -53,7 +54,7 @@ describe("MyCoursesPanel", () => {
     expect(screen.getByRole("heading", { name: "Your courses" })).toBeInTheDocument();
     expect(screen.getByText("Databases")).toBeInTheDocument();
     expect(screen.getByText("Statistics")).toBeInTheDocument();
-    expect(screen.getByRole("region", { name: "Your courses" })).toHaveTextContent("2 courses");
+    expect(screen.getByRole("region", { name: "Your courses" })).toHaveTextContent("2 courses, 0 classes a week");
   });
 
   it("does not allow removal of assigned courses", () => {
@@ -213,7 +214,7 @@ describe("MyCoursesPanel schedules and clashes", () => {
 
     expect(screen.getByText("Mon 09:00–11:00")).toBeInTheDocument();
     expect(screen.getByText("Wed 14:00–16:00")).toBeInTheDocument();
-    expect(screen.getByText("Fits your timetable")).toBeInTheDocument();
+    expect(screen.getByText("Fits your week")).toBeInTheDocument();
   });
 
   it("warns about a clash and asks before adding the elective", async () => {
@@ -221,11 +222,11 @@ describe("MyCoursesPanel schedules and clashes", () => {
       mySessions, publishedSessions: [slot(2, 3, "Computer Networks", 0, "10:00", "12:00")],
     });
 
-    expect(screen.getByText("Clashes with Databases")).toBeInTheDocument();
-    expect(screen.getByText("Mon 10:00–12:00 overlaps Databases (Mon 09:00–11:00)")).toBeInTheDocument();
+    expect(screen.getByText("Clashes with Databases on Mon 10:00–12:00")).toBeInTheDocument();
 
     fireEvent.click(addButton());
     const dialog = screen.getByRole("dialog", { name: "Computer Networks clashes with your timetable" });
+    expect(dialog).toHaveTextContent("Mon 10:00–12:00overlaps Databases, Mon 09:00–11:00");
     expect(onAdd).not.toHaveBeenCalled();
 
     fireEvent.click(within(dialog).getByRole("button", { name: "Cancel" }));

@@ -199,6 +199,31 @@ def test_available_course_sessions_show_when_electives_meet(
     assert response.json()[0]["course_name"] == "Statistics"
 
 
+def test_elective_sessions_match_the_courses_the_student_can_add(
+    session, personal_client, personal_data,
+):
+    _, _, course, extra, _ = personal_data
+    for record in (course, extra):
+        session.add(PublishedSession(
+            degree_id=record.degree_id, course_id=record.id,
+            weekday=1, start_time=time(9), end_time=time(10),
+        ))
+    session.commit()
+
+    available = {row["id"] for row in personal_client.get(PREFIX + "/available-courses").json()}
+    scheduled = {row["course_id"] for row in personal_client.get(PREFIX + "/available-courses/sessions").json()}
+
+    # Assigned courses of the student's degree and year are never offered.
+    assert course.id not in available | scheduled
+    assert scheduled <= available
+
+    # Once added as an extra, the elective leaves both lists.
+    assert personal_client.post(PREFIX + "/enrollments", json={"course_id": extra.id}).status_code == 201
+    assert extra.id not in {
+        row["course_id"] for row in personal_client.get(PREFIX + "/available-courses/sessions").json()
+    }
+
+
 def test_personal_timetable_pagination(session, personal_client, personal_data):
     _, _, course, _, _ = personal_data
     for day in (0, 1):

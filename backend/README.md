@@ -16,6 +16,12 @@ everyone can see the tables, columns, and constraints when writing queries. It
 is generated from the SQLAlchemy models in `app/models.py`, which remain the
 source of truth.
 
+An existing database is updated with the scripts in [`migrations/`](migrations),
+one per ticket, applied in order by the maintainer. For example,
+`migrations/KAN-66-timetable-versions.sql` adds the `timetable_version` table
+and a starting version for degrees that were already published. The scripts
+can be run more than once where noted at their top.
+
 ## Data model
 
 The main entities and one association table (see `app/models.py`):

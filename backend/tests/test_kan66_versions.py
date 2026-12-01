@@ -89,7 +89,8 @@ def test_restore_puts_the_snapshot_in_the_draft_only(session, course, room, dire
     response = director.post(f"/timetable/versions/{first['id']}/restore")
 
     assert response.status_code == 200, response.text
-    assert response.json() == {"restored": 1, "skipped": 0}
+    assert response.json()["restored"] == 1
+    assert response.json()["skipped"] == 0
     rows = session.scalars(select(ScheduleSession)).all()
     assert [(row.weekday, row.start_time, row.room_id) for row in rows] == [(0, time(9), room.id)]
     # The published timetable is still the second version until the director publishes again.
@@ -118,9 +119,13 @@ def test_restore_skips_deleted_courses_and_drops_deleted_rooms(session, course, 
 
     response = director.post(f"/timetable/versions/{version['id']}/restore")
 
-    assert response.json() == {"restored": 1, "skipped": 1}
+    assert (response.json()["restored"], response.json()["skipped"]) == (1, 1)
     [row] = session.scalars(select(ScheduleSession)).all()
     assert (row.course_id, row.room_id) == (course.id, None)
+    # The session lost its room, so the director is told before publishing again.
+    [conflict] = response.json()["conflicts"]
+    assert conflict["course_name"] == "Databases"
+    assert "A room must be assigned to the session." in conflict["messages"]
 
 
 def test_compare_lists_added_removed_and_moved_sessions(session, course, director):
@@ -200,3 +205,90 @@ def test_unknown_version_and_degree_are_404(director):
     assert director.get("/timetable/versions/999").status_code == 404
     assert director.post("/timetable/versions/999/restore").status_code == 404
     assert director.get("/timetable/versions?degree_id=999").status_code == 404
+
+
+def other_degree_course(session, name="Physics"):
+    degree = Degree(name=name, years=[Year(number=1, semesters=[Semester(number=1)])])
+    session.add(degree)
+    session.flush()
+    year = degree.years[0]
+    other = Course(name="Mechanics", degree_id=degree.id, year_id=year.id,
+                   semester_id=year.semesters[0].id, weekly_hours=2, enrolled_students=10)
+    session.add(other)
+    session.commit()
+    return other
+
+
+def test_restore_reports_a_room_now_used_by_another_degree(session, course, room, director):
+    draft(session, course, (0, 9), room=room)
+    publish(director, course)
+    [version] = versions(director, course)
+    # Since that publication, another degree has put a class in the same room and hour.
+    other = other_degree_course(session)
+    session.add(ScheduleSession(course_id=other.id, room_id=room.id, weekday=0,
+                                start_time=time(9), end_time=time(10)))
+    session.commit()
+
+    response = director.post(f"/timetable/versions/{version['id']}/restore")
+
+    assert response.status_code == 200, response.text
+    [conflict] = response.json()["conflicts"]
+    assert (conflict["weekday"], conflict["start_time"]) == (0, "09:00:00")
+    assert any("Room MT1 is already used by Mechanics" in message for message in conflict["messages"])
+    # The other degree's draft is still there, untouched.
+    assert session.scalars(select(ScheduleSession).where(ScheduleSession.course_id == other.id)).one()
+
+
+def test_restore_without_changes_reports_no_conflicts(session, course, room, director):
+    draft(session, course, (0, 9), (2, 11), room=room)
+    publish(director, course)
+    [version] = versions(director, course)
+
+    response = director.post(f"/timetable/versions/{version['id']}/restore")
+
+    assert response.json() == {"restored": 2, "skipped": 0, "conflicts": []}
+
+
+def test_restore_failure_keeps_the_current_draft(session, course, room, director, monkeypatch):
+    draft(session, course, (0, 9), room=room)
+    publish(director, course)
+    [version] = versions(director, course)
+    draft(session, course, (4, 15), room=room)
+
+    def broken(*args, **kwargs):
+        raise RuntimeError("validation failed")
+
+    monkeypatch.setattr("app.timetable_versions.restore_conflicts", broken)
+    with pytest.raises(RuntimeError):
+        director.post(f"/timetable/versions/{version['id']}/restore")
+
+    session.expire_all()
+    rows = session.scalars(select(ScheduleSession)).all()
+    assert [(row.weekday, row.start_time) for row in rows] == [(4, time(15))]
+
+
+def test_compare_pairs_several_changes_of_one_course():
+    def slot(weekday, hour):
+        return {"course_id": 1, "course_name": "Databases", "room_id": None, "room_code": None,
+                "weekday": weekday, "start_time": f"{hour:02d}:00:00", "end_time": f"{hour + 1:02d}:00:00"}
+
+    # Monday stays; Tuesday and Wednesday move to Thursday and Friday; Saturday is dropped.
+    before = [slot(0, 9), slot(1, 9), slot(2, 9), slot(5, 9)]
+    after = [slot(0, 9), slot(3, 9), slot(4, 9)]
+
+    added, removed, moved, unchanged = compare_snapshots(before, after)
+
+    assert unchanged == 1
+    assert added == []
+    assert [(item["before"]["weekday"], item["after"]["weekday"]) for item in moved] == [(1, 3), (2, 4)]
+    assert [item["weekday"] for item in removed] == [5]
+
+
+def test_compare_counts_a_new_extra_session_of_a_course_as_added():
+    def slot(weekday):
+        return {"course_id": 1, "course_name": "Databases", "room_id": None, "room_code": None,
+                "weekday": weekday, "start_time": "09:00:00", "end_time": "10:00:00"}
+
+    added, removed, moved, unchanged = compare_snapshots([slot(0)], [slot(0), slot(2)])
+
+    assert ([item["weekday"] for item in added], removed, moved, unchanged) == ([2], [], [], 1)

@@ -10,7 +10,7 @@ from sqlalchemy.orm import Session
 from app.auth import get_current_student
 from app.database import get_session
 from app.models import Course, Student
-from app.student_courses import list_student_courses, student_course_ids_query
+from app.student_courses import available_course_filter, list_student_courses
 from app.student_enrollments import add_extra_enrollment, remove_extra_enrollment
 from app.student_schemas import (
     AvailableCourseView,
@@ -60,7 +60,7 @@ def read_available_courses(
 ) -> list[AvailableCourseView]:
     query = (
         select(Course)
-        .where(Course.id.not_in(student_course_ids_query(student)))
+        .where(available_course_filter(student))
         .order_by(Course.name, Course.id)
     )
     return [

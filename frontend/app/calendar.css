@@ -257,3 +257,5 @@
 /* The card paints the course (or picked) colour itself; FullCalendar's own event colour
    would show as a second bar, e.g. beside each row of the List view. */
 .campus-app.calendar-page .timetable-card .timetable-session-event { --fc-event-color: transparent !important; }
+.versions-dialog .version-restore-conflicts { margin-bottom: 1rem; padding: .6rem .75rem; border-radius: 8px; background: #fbf0f0; color: #7d2a2a; font-size: .85rem; }
+.versions-dialog .version-restore-conflicts ul { margin: 0; padding-left: 1.1rem; }

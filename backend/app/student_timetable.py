@@ -4,7 +4,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.models import PublishedSession, Student, TimetablePublication
-from app.student_courses import student_course_ids_query
+from app.student_courses import available_course_filter, student_course_ids_query
 from app.timetable import (
     DEFAULT_PAGE_SIZE,
     MAX_PAGE_SIZE,
@@ -78,7 +78,7 @@ def list_available_course_sessions(
     """
     rows = session.execute(
         sessions_query(PublishedSession)
-        .where(PublishedSession.course_id.not_in(student_course_ids_query(student)))
+        .where(available_course_filter(student))
         .order_by(
             PublishedSession.weekday,
             PublishedSession.start_time,

@@ -52,6 +52,8 @@ export function VersionsPanel({ degreeId, degreeName, onRestored }) {
   const [restoring, setRestoring] = useState(null);
   const [selected, setSelected] = useState([]);
   const [comparison, setComparison] = useState(null);
+  // Restored classes that break a rule as things are now (room taken, teacher unavailable…).
+  const [restoreConflicts, setRestoreConflicts] = useState([]);
 
   // Load the list each time the dialog opens, so a publication made meanwhile shows up.
   useEffect(() => {
@@ -81,6 +83,7 @@ export function VersionsPanel({ degreeId, degreeName, onRestored }) {
     setSelected([]);
     setComparison(null);
     setNotice("");
+    setRestoreConflicts([]);
   }
 
   async function saveLabel(version) {
@@ -108,6 +111,7 @@ export function VersionsPanel({ degreeId, degreeName, onRestored }) {
       setNotice(`${versionName(version)} is now the draft: ${result.restored} classes restored`
         + (result.skipped ? `, ${result.skipped} skipped because their course no longer exists.` : ".")
         + " Review it and publish when ready.");
+      setRestoreConflicts(result.conflicts ?? []);
       await onRestored?.();
     } catch (cause) {
       setError(`Could not restore the version: ${cause.message}`);
@@ -151,6 +155,15 @@ export function VersionsPanel({ degreeId, degreeName, onRestored }) {
 
         {error && <p role="alert" className="text-danger small">{error}</p>}
         {notice && <p role="status" className="version-notice">{notice}</p>}
+        {restoreConflicts.length > 0 && <section className="version-restore-conflicts" role="alert"
+          aria-label="Conflicts in the restored draft">
+          <p className="mb-1"><strong>{restoreConflicts.length} restored {restoreConflicts.length === 1
+            ? "class conflicts" : "classes conflict"} with the timetable as it is now.</strong> Fix them
+            in the calendar before publishing.</p>
+          <ul>{restoreConflicts.map((conflict, index) => <li key={index}>
+            {conflict.course_name}, {describeSession(conflict)}: {conflict.messages.join(" ")}
+          </li>)}</ul>
+        </section>}
 
         {comparison ? <Comparison comparison={comparison} onClose={() => setComparison(null)} />
           : versions === null ? !error && <p className="text-secondary small" role="status">Loading versions…</p>
@@ -197,7 +210,7 @@ export function VersionsPanel({ degreeId, degreeName, onRestored }) {
                       </button>
                       <button type="button" className="btn btn-sm btn-outline-secondary"
                         aria-label={`Restore ${versionName(version)} to draft`}
-                        onClick={() => { setRestoring(version.id); setNotice(""); }}>
+                        onClick={() => { setRestoring(version.id); setNotice(""); setRestoreConflicts([]); }}>
                         Restore
                       </button>
                     </div>}

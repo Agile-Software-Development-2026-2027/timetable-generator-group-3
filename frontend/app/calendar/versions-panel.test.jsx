@@ -70,6 +70,21 @@ describe("KAN-66 versions panel", () => {
     expect(await within(dialog).findByRole("status")).toHaveTextContent("1 classes restored, 1 skipped");
   });
 
+  it("lists the restored classes that conflict with the timetable as it is now", async () => {
+    mockApi({ restore: { restored: 1, skipped: 0, conflicts: [{
+      course_name: "Databases", weekday: 0, start_time: "09:00:00", end_time: "10:00:00",
+      messages: ["Room MT1 is already used by Mechanics on Monday 09:00-10:00."],
+    }] } });
+    const dialog = await openDialog({ onRestored: vi.fn() });
+
+    fireEvent.click(within(dialog).getByRole("button", { name: /^Restore Published .* to draft$/ }));
+    fireEvent.click(within(dialog).getByRole("button", { name: "Restore to draft" }));
+
+    const alert = await within(dialog).findByRole("alert", { name: "Conflicts in the restored draft" });
+    expect(alert).toHaveTextContent("1 restored class conflicts with the timetable as it is now");
+    expect(alert).toHaveTextContent("Databases, Monday 09:00–10:00 · No room: Room MT1 is already used by Mechanics");
+  });
+
   it("renames a version", async () => {
     mockApi();
     const dialog = await openDialog();

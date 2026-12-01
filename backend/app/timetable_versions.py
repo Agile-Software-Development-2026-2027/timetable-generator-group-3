@@ -10,6 +10,8 @@ from sqlalchemy.orm import Session
 
 from app.auth import CurrentUser, require_degree_access, require_role
 from app.database import get_session
+from app.engine.facts import build_problem
+from app.engine.validation import validate_manual_session
 from app.models import Course, Degree, Room, ScheduleSession, TimetableVersion
 
 router = APIRouter(tags=["timetable versions"])
@@ -64,9 +66,20 @@ class VersionComparison(BaseModel):
     unchanged: int
 
 
+class RestoreConflict(BaseModel):
+    """A restored session that breaks a hard constraint as things are now."""
+
+    course_name: str
+    weekday: int
+    start_time: str
+    end_time: str
+    messages: list[str]
+
+
 class RestoreResult(BaseModel):
     restored: int
     skipped: int
+    conflicts: list[RestoreConflict] = []
 
 
 def summary(version: TimetableVersion) -> VersionSummary:
@@ -121,6 +134,37 @@ def compare_snapshots(before: list[dict], after: list[dict]):
             removed.remove(old)
             added.remove(new)
     return added, removed, moved, sum(common.values())
+
+
+def restore_conflicts(
+    session: Session, degree_id: int, restored: list[ScheduleSession],
+) -> list[RestoreConflict]:
+    """Check each restored session against the timetable as it is now.
+
+    A snapshot was valid when it was published, but since then a room may be
+    used by another degree, a teacher may have become unavailable or the slot
+    configuration may have changed. The same checks as a manual edit (KAN-61)
+    find these, so the director sees them before publishing again.
+    """
+    conflicts = []
+    for record in restored:
+        course = session.get(Course, record.course_id)
+        room = session.get(Room, record.room_id) if record.room_id is not None else None
+        problem = build_problem(
+            session, degree_id=degree_id, semester_id=course.semester_id,
+            manual_edit=True, exclude_session_id=record.id,
+        )
+        messages = validate_manual_session(
+            problem=problem, course=course, room=room, weekday=record.weekday,
+            start_time=record.start_time, end_time=record.end_time,
+        )
+        if messages:
+            conflicts.append(RestoreConflict(
+                course_name=course.name, weekday=record.weekday,
+                start_time=record.start_time.isoformat(timespec="seconds"),
+                end_time=record.end_time.isoformat(timespec="seconds"), messages=messages,
+            ))
+    return conflicts
 
 
 @router.get("/timetable/versions", response_model=list[VersionSummary])
@@ -181,19 +225,26 @@ def restore_version(version_id: int, session: Database, user: Director) -> Resto
     ))
     rooms = set(session.scalars(select(Room.id)))
     try:
+        # Replace this degree's draft only; other degrees and the published
+        # timetable are not touched. Everything below commits together or not at all.
         session.execute(delete(ScheduleSession).where(
             ScheduleSession.course_id.in_(degree_courses)
         ))
         kept = [item for item in version.sessions if item["course_id"] in degree_courses]
-        session.add_all(ScheduleSession(
+        restored = [ScheduleSession(
             course_id=item["course_id"],
             room_id=item["room_id"] if item["room_id"] in rooms else None,
             weekday=item["weekday"],
             start_time=time.fromisoformat(item["start_time"]),
             end_time=time.fromisoformat(item["end_time"]),
-        ) for item in kept)
+        ) for item in kept]
+        session.add_all(restored)
+        session.flush()
+        conflicts = restore_conflicts(session, version.degree_id, restored)
         session.commit()
     except Exception:
         session.rollback()
         raise
-    return RestoreResult(restored=len(kept), skipped=len(version.sessions) - len(kept))
+    return RestoreResult(
+        restored=len(kept), skipped=len(version.sessions) - len(kept), conflicts=conflicts,
+    )

@@ -1,5 +1,7 @@
 // KAN-58: the signed-in teacher's published sessions on a read-only calendar.
 
+import { getCourseColors } from "../calendar/sessions.mjs";
+
 const minutes = (text) => {
   const [hours, mins] = text.split(":").map(Number);
   return hours * 60 + mins;
@@ -45,15 +47,25 @@ export function eventsFromSessions(sessions, entries) {
   return sessions.map((session) => {
     const timeRange = `${session.start_time.slice(0, 5)}–${session.end_time.slice(0, 5)}`;
     const roomCode = session.room_code || "Room not assigned";
+    const teacherNames = session.teacher_names?.length
+      ? session.teacher_names.join(", ")
+      : "Teacher not assigned";
+    const [background, color] = getCourseColors(session.course_id);
     return {
       id: String(session.id),
       title: `${session.course_name} · ${roomCode} · ${timeRange}`,
       daysOfWeek: [(session.weekday + 1) % 7],
       startTime: session.start_time,
       endTime: session.end_time,
+      backgroundColor: background,
+      borderColor: color,
+      textColor: color,
       extendedProps: {
-        courseName: session.course_name, roomCode, timeRange,
+        session,
+        courseName: session.course_name, roomCode, teacherNames, timeRange,
         preference: preferenceMatch(session, entries),
+        background,
+        color,
       },
     };
   });

@@ -17,7 +17,7 @@ export default function MySchedulePage() {
   useLeaveWarning(availabilityDirty);
 
   return (
-    <div className="campus-app">
+    <div className="campus-app calendar-page">
       <AppNav current="/my-schedule" />
 
       <main className="container degrees-main py-4">

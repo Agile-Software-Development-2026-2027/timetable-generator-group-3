@@ -53,9 +53,22 @@ export function AuthProvider({ children }) {
       // Supabase asks not to await its own calls inside this callback, so the
       // work runs right after it returns.
       window.setTimeout(async () => {
-        const next = await loadAuth(session);
+        let next = await loadAuth(session);
         if (!active || call !== latest) return;
-        if (next.expired) await supabase.auth.signOut({ scope: "local" });
+        if (next.expired) {
+          try {
+            const refreshed = await supabase.auth.refreshSession();
+            if (refreshed.data?.session) {
+              next = await loadAuth(refreshed.data.session);
+            }
+          } catch {
+            next = { status: "signed-out", expired: true };
+          }
+          if (!active || call !== latest) return;
+          if (next.expired || next.status === "signed-out") {
+            await supabase.auth.signOut({ scope: "local" });
+          }
+        }
         setAuth(next);
       }, 0);
     });

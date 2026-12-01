@@ -7,6 +7,7 @@ const mocks = vi.hoisted(() => ({
   listener: null,
   signOut: vi.fn(),
   getSession: vi.fn(),
+  refreshSession: vi.fn(),
 }));
 
 vi.mock("next/navigation", () => ({
@@ -19,6 +20,7 @@ vi.mock("../../../lib/supabase.js", () => ({
     auth: {
       getSession: mocks.getSession,
       signOut: mocks.signOut,
+      refreshSession: mocks.refreshSession,
       onAuthStateChange: (callback) => {
         mocks.listener = callback;
         return { data: { subscription: { unsubscribe: vi.fn() } } };
@@ -50,6 +52,7 @@ beforeEach(() => {
   mocks.replace.mockReset();
   mocks.signOut.mockReset().mockResolvedValue({ error: null });
   mocks.getSession.mockResolvedValue({ data: { session } });
+  mocks.refreshSession.mockReset().mockResolvedValue({ data: { session: null }, error: null });
 });
 
 afterEach(() => {
@@ -101,6 +104,20 @@ describe("AuthProvider", () => {
     await renderAt("/rooms");
     await waitFor(() => expect(mocks.replace).toHaveBeenCalledWith("/login"));
     expect(mocks.signOut).toHaveBeenCalledWith({ scope: "local" });
+  });
+
+  it("refreshes the Supabase session before logging out after /auth/me returns 401", async () => {
+    const refreshedSession = { access_token: "token-refreshed", user: { email: "ada@unical.it" } };
+    mocks.refreshSession.mockResolvedValue({ data: { session: refreshedSession }, error: null });
+    global.fetch = vi.fn()
+      .mockResolvedValueOnce({ ok: false, status: 401, json: () => Promise.resolve({ detail: "Not authenticated" }) })
+      .mockResolvedValueOnce({ ok: true, status: 200, json: () => Promise.resolve({ id: "u1", role: "director" }) });
+
+    await renderAt("/rooms");
+
+    expect(await screen.findByText("Protected page for ada@unical.it (director)", { exact: false })).toBeInTheDocument();
+    expect(mocks.refreshSession).toHaveBeenCalled();
+    expect(mocks.signOut).not.toHaveBeenCalled();
   });
 
   it("sends a user without a role to /login", async () => {

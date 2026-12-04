@@ -84,8 +84,13 @@ def validate(data):
             raise ValueError(f"Unknown year/semester for {course['name']}")
         for field in ("weekly_hours", "enrolled_students"):
             positive(course[field], f"{course['name']}: {field}")
-        if type(course["requires_lab"]) is not bool:
-            raise ValueError(f"{course['name']}: requires_lab must be boolean")
+
+        session_duration = course.get("session_duration_minutes", 60)
+        positive(session_duration, f"{course['name']}: session_duration_minutes")
+
+        for field in ("requires_lab", "requires_computers"):
+            if type(course.get(field, False)) is not bool:
+                raise ValueError(f"{course['name']}: {field} must be boolean")
         assigned = course["teacher_ids"]
         if not assigned:
             raise ValueError(f"{course['name']} has no teachers")
@@ -169,6 +174,14 @@ def load_dataset(session: Session, data: dict, *, reuse_existing_rooms: bool = F
             ).limit(1)
         ):
             raise ValueError(f"No sufficiently equipped computer lab for {item['name']}")
+
+        if item.get("requires_computers", False) and not session.scalar(
+            select(Room.id).where(
+                Room.has_computers.is_(True),
+                Room.capacity >= item["enrolled_students"]
+            ).limit(1)
+        ):
+            raise ValueError(f"No computer-equipped room for {item['name']}")
 
     teachers = {}
     for teacher in data["teachers"]:

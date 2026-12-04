@@ -63,6 +63,8 @@ def build_problem(session: Session, degree_id: int, semester_id: int | None) -> 
         ))
         if c.requires_lab:
             lines.append(f"requires_lab({c.id}).")
+        if c.requires_computers:
+            lines.append(f"requires_computers({c.id}).")
         if c.requires_projector:
             lines.append(f"requires_projector({c.id}).")
         for teacher in c.teachers:

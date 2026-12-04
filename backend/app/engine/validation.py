@@ -46,6 +46,8 @@ def validate_solution(problem: Problem, solution: Solution) -> None:
             raise InvalidScheduleError(f"Course {course.id} requires a laboratory.")
         if course.requires_projector and not room.has_projector:
             raise InvalidScheduleError(f"Course {course.id} requires a projector.")
+        if course.requires_computers and not room.has_computers:
+            raise InvalidScheduleError(f"Course {course.id} requires computers.")
 
         course_slot = (course.id, a.day, a.slot)
         room_slot = (room.id, a.day, a.slot)

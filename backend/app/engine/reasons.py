@@ -72,6 +72,7 @@ def unscheduled_course_reason(
         if room.capacity >= course.enrolled_students
         and (not course.requires_lab or room.is_lab)
         and (not course.requires_projector or room.has_projector)
+        and (not course.requires_computers or room.has_computers)
     ]
     if not eligible_rooms:
         # Give the most specific sub-reason we can; fall back to the ticket

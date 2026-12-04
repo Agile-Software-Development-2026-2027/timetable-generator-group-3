@@ -115,6 +115,13 @@ class Course(Base):
 
     weekly_hours: Mapped[int] = mapped_column(Integer, nullable=False)
     enrolled_students: Mapped[int] = mapped_column(Integer, nullable=False)
+    
+    session_duration_minutes: Mapped[int] = mapped_column(
+    Integer, nullable=False, default=60, server_default="60"
+    )
+    requires_computers: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False, server_default="0"
+    )
 
     requires_lab: Mapped[bool] = mapped_column(
         Boolean, nullable=False, default=False, server_default="0"
@@ -138,6 +145,10 @@ class Course(Base):
             "enrolled_students > 0", name="ck_course_enrolled_students_positive"
         ),
         CheckConstraint("length(trim(name)) > 0", name="ck_course_name_not_empty"),
+        CheckConstraint(
+            "session_duration_minutes > 0",
+            name="ck_course_session_duration_positive",
+        ),
     )
 
 

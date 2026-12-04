@@ -73,6 +73,8 @@ def build_problem(session: Session, degree_id: int, semester_id: int | None) -> 
         lines.append(f"room({r.id},{r.capacity}).")
         if r.is_lab:
             lines.append(f"is_lab({r.id}).")
+        if r.has_computers:
+            lines.append(f"has_computers({r.id}).")
         if r.has_projector:
             lines.append(f"has_projector({r.id}).")
     for day, index in slots:

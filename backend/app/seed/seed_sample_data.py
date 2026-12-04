@@ -178,10 +178,15 @@ def load_dataset(session: Session, data: dict, *, reuse_existing_rooms: bool = F
 
     for item in data["courses"]:
         year, semester = slots[(item["year"], item["semester"])]
-        values = {"degree_id": degree.id, "year_id": year.id,
-                  "weekly_hours": item["weekly_hours"],
-                  "enrolled_students": item["enrolled_students"],
-                  "requires_lab": item["requires_lab"]}
+        values = {
+            "degree_id": degree.id,
+            "year_id": year.id,
+            "weekly_hours": item["weekly_hours"],
+            "enrolled_students": item["enrolled_students"],
+            "session_duration_minutes": item.get("session_duration_minutes", 60),
+            "requires_computers": item.get("requires_computers", False),
+            "requires_lab": item["requires_lab"],
+        }
         course = get_or_create(session, Course, {"semester_id": semester.id, "name": item["name"]}, values)
         assigned = {t.identifier for t in course.teachers}
         for identifier in item["teacher_ids"]:

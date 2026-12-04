@@ -6,6 +6,7 @@ scheduled(C) :- course(C,_), mode(strict).
 % Room eligibility: hard constraints on capacity, lab and projector requirements.
 invalid_room(C,R) :- students(C,N), room(R,Capacity), N > Capacity.
 invalid_room(C,R) :- requires_lab(C), room(R,_), not is_lab(R).
+invalid_room(C,R) :- requires_computers(C), room(R,_), not has_computers(R).
 invalid_room(C,R) :- requires_projector(C), room(R,_), not has_projector(R).
 eligible(C,R) :- course(C,_), room(R,_), not invalid_room(C,R).
 

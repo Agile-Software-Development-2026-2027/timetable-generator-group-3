@@ -149,6 +149,10 @@ class Course(Base):
             "session_duration_minutes > 0",
             name="ck_course_session_duration_positive",
         ),
+        CheckConstraint(
+            "(weekly_hours * 60) % session_duration_minutes = 0",
+            name="ck_course_duration_divides_weekly_hours",
+        ),
     )
 
 

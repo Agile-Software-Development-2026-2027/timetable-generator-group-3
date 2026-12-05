@@ -259,3 +259,21 @@
 .campus-app.calendar-page .timetable-card .timetable-session-event { --fc-event-color: transparent !important; }
 .versions-dialog .version-restore-conflicts { margin-bottom: 1rem; padding: .6rem .75rem; border-radius: 8px; background: #fbf0f0; color: #7d2a2a; font-size: .85rem; }
 .versions-dialog .version-restore-conflicts ul { margin: 0; padding-left: 1.1rem; }
+
+/* KAN-81: "View by" control and the room / teacher header above the calendar. */
+.campus-app.calendar-page .calendar-view-by { display: flex; align-items: center; gap: 10px; padding: 0 19px 10px; }
+.campus-app.calendar-page .calendar-view-by .form-label { font-size: 12px; font-weight: 500; color: #9da6aa; }
+.campus-app.calendar-page .calendar-view-by .btn { min-height: 28px; padding: 0 12px; font-size: 11px; font-weight: 600; }
+.campus-app.calendar-page .calendar-view-summary { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin: 0 19px 13px; padding: 12px 14px; border: 1px solid #edf0f1; border-radius: 9px; background: #fafbfb; }
+.campus-app.calendar-page .calendar-view-summary-title { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.campus-app.calendar-page .calendar-view-summary h3 { margin: 0; font-size: 14px; font-weight: 700; color: #383838; }
+.campus-app.calendar-page .calendar-view-chip { padding: 3px 8px; border-radius: 5px; background: #f0f2f3; color: #69757b; font-size: 10px; font-weight: 600; }
+.campus-app.calendar-page .calendar-view-figures { display: flex; flex-wrap: wrap; gap: 18px; }
+.campus-app.calendar-page .calendar-view-figure { display: grid; gap: 4px; min-width: 150px; font-size: 11px; color: #69757b; }
+.campus-app.calendar-page .calendar-view-figure strong { font-size: 13px; color: #383838; }
+.campus-app.calendar-page .calendar-view-figure small { font-size: 11px; font-weight: 500; color: #899499; }
+.campus-app.calendar-page .calendar-view-figure em { font-style: normal; font-weight: 700; color: #b71918; }
+.campus-app.calendar-page .calendar-view-figure.is-over strong { color: #b71918; }
+.campus-app.calendar-page .calendar-view-meter { height: 6px; overflow: hidden; border-radius: 3px; background: #edf0f1; }
+.campus-app.calendar-page .calendar-view-meter span { display: block; height: 100%; border-radius: 3px; background: #b71918; }
+.campus-app.calendar-page .calendar-view-note { flex-basis: 100%; margin: 0; font-size: 11px; color: #899499; }

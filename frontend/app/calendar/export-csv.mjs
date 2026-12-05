@@ -1,9 +1,13 @@
 import { accessToken, API_URL } from "../../lib/api.js";
 
 // KAN-63: GET /timetable/export/csv for one degree, optionally one semester.
-export function timetableCsvPath(degreeId, semesterId) {
-  const params = new window.URLSearchParams({ degree_id: String(degreeId) });
+// KAN-81: or for the room or teacher shown in the calendar.
+export function timetableCsvPath(degreeId, semesterId, { roomId, teacherId } = {}) {
+  const params = new window.URLSearchParams();
+  if (degreeId) params.set("degree_id", String(degreeId));
   if (semesterId) params.set("semester_id", String(semesterId));
+  if (roomId) params.set("room_id", String(roomId));
+  if (teacherId) params.set("teacher_id", String(teacherId));
   return `/timetable/export/csv?${params}`;
 }
 
@@ -14,9 +18,9 @@ export function filenameFrom(contentDisposition) {
 
 // The endpoint needs the access token, so a plain link cannot download it:
 // fetch the file, then save it through a temporary object URL.
-export async function downloadTimetableCsv(degreeId, semesterId, { token } = {}) {
+export async function downloadTimetableCsv(degreeId, semesterId, { token, roomId, teacherId } = {}) {
   const bearer = token === undefined ? await accessToken() : token;
-  const response = await fetch(`${API_URL}${timetableCsvPath(degreeId, semesterId)}`, {
+  const response = await fetch(`${API_URL}${timetableCsvPath(degreeId, semesterId, { roomId, teacherId })}`, {
     headers: bearer ? { Authorization: `Bearer ${bearer}` } : {},
   });
   if (!response.ok) {

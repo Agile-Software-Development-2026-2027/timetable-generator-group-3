@@ -106,22 +106,25 @@ def visible_session_model(user: CurrentUser, version: str | None):
     )
 
 
-@router.get("/timetable/sessions", response_model=list[SessionView])
-def list_sessions(
-    session: Database,
-    user: Annotated[CurrentUser, Depends(get_current_user)],
-    response: Response,
+def session_filters(
+    session: Session,
+    user: CurrentUser,
+    model,
+    *,
     degree_id: int | None = None,
     year_id: int | None = None,
     semester_id: int | None = None,
     teacher_id: int | None = None,
     room_id: int | None = None,
-    weekday: Annotated[int | None, Query(ge=0, le=6)] = None,
-    page: Annotated[int, Query(ge=1)] = 1,
-    page_size: Annotated[int, Query(ge=1, le=MAX_PAGE_SIZE)] = DEFAULT_PAGE_SIZE,
-    version: Literal["draft", "published"] | None = None,
-) -> list[SessionView]:
-    model = visible_session_model(user, version)
+    weekday: int | None = None,
+    own_sessions_only: bool = True,
+) -> list:
+    """The WHERE clauses for a list of sessions, shared by the list and the CSV export.
+
+    KAN-81: a room or a teacher can be viewed on their own. Without a degree they
+    cover every degree the director manages (KAN-60), so a shared room shows its
+    real occupancy and a teacher their whole week.
+    """
     filters = []
     # KAN-60: a director only sees the degrees they manage.
     if user.role == "director":
@@ -136,7 +139,7 @@ def list_sessions(
         filters.append(Course.year_id == year_id)
     if semester_id is not None:
         filters.append(Course.semester_id == semester_id)
-    if user.role == "teacher":
+    if user.role == "teacher" and own_sessions_only:
         # KAN-70: a teacher only ever sees the sessions of their own courses.
         account = session.get(AppUser, user.id)
         own_teacher_id = account.teacher_id if account is not None else None
@@ -155,7 +158,29 @@ def list_sessions(
         filters.append(model.room_id == room_id)
     if weekday is not None:
         filters.append(model.weekday == weekday)
+    return filters
 
+
+@router.get("/timetable/sessions", response_model=list[SessionView])
+def list_sessions(
+    session: Database,
+    user: Annotated[CurrentUser, Depends(get_current_user)],
+    response: Response,
+    degree_id: int | None = None,
+    year_id: int | None = None,
+    semester_id: int | None = None,
+    teacher_id: int | None = None,
+    room_id: int | None = None,
+    weekday: Annotated[int | None, Query(ge=0, le=6)] = None,
+    page: Annotated[int, Query(ge=1)] = 1,
+    page_size: Annotated[int, Query(ge=1, le=MAX_PAGE_SIZE)] = DEFAULT_PAGE_SIZE,
+    version: Literal["draft", "published"] | None = None,
+) -> list[SessionView]:
+    model = visible_session_model(user, version)
+    filters = session_filters(
+        session, user, model, degree_id=degree_id, year_id=year_id, semester_id=semester_id,
+        teacher_id=teacher_id, room_id=room_id, weekday=weekday,
+    )
     total = session.scalar(
         select(func.count(model.id)).join(model.course).where(*filters)
     )

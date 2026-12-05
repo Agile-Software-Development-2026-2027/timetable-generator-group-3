@@ -143,6 +143,14 @@ pages. Every session (also from `POST` and `PUT`) includes `course_name`,
 `degree_name`, `room_code` (`null` without a room), and `teacher_names`, the
 course's teachers from `course_teacher`, sorted by name.
 
+For a director, every list only covers the degrees they manage (KAN-60). So
+`?room_id=` or `?teacher_id=` on its own returns that room's or teacher's
+sessions in all of those degrees: a shared room shows its real occupancy and a
+teacher their whole week (KAN-81). `GET /timetable/export/csv` accepts the same
+`?room_id=` and `?teacher_id=` as well as `?degree_id=` (at least one of the
+three is required) and names the file after them, e.g. `room-mt1.csv` or
+`teacher-ada-lovelace.csv`; each row shows its own degree.
+
 ## Authentication
 
 Users log in with Supabase Auth (email + password) in the frontend, which then

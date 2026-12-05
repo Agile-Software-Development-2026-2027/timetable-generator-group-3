@@ -12,64 +12,125 @@ class InvalidScheduleError(ValueError):
 
 
 def validate_solution(problem: Problem, solution: Solution) -> None:
-    """Check hours, room eligibility, overlaps and external reservations.
-
-    This is a safety check, independent from the constraints in model.lp.
-    Existing sessions outside the replacement scope are represented by
-    problem.busy_* sets, calculated from the database by build_problem().
-    """
+    """Check meetings, room eligibility, overlaps and external reservations."""
     courses = {c.id: c for c in problem.courses}
     rooms = {r.id: r for r in problem.rooms}
+
     if len(courses) != len(problem.courses) or len(rooms) != len(problem.rooms):
-        raise InvalidScheduleError("Duplicate course or room identifier in scheduling input.")
+        raise InvalidScheduleError("Duplicate course or room identifier.")
+
     if not solution.scheduled_ids <= courses.keys():
         raise InvalidScheduleError("Solution contains an unknown scheduled course.")
 
-    counts: Counter[int] = Counter()
+    assigned_meetings: Counter[tuple[int, int]] = Counter()
+    occupied_course_slots: set[tuple[int, int, int]] = set()
     occupied_rooms: set[tuple[int, int, int]] = set()
     occupied_groups: set[tuple[int, int, int]] = set()
     occupied_teachers: set[tuple[int, int, int]] = set()
-    occupied_course_slots: set[tuple[int, int, int]] = set()
 
-    for a in solution.assignments:
-        course = courses.get(a.course_id)
-        room = rooms.get(a.room_id)
-        if course is None or a.course_id not in solution.scheduled_ids:
-            raise InvalidScheduleError(f"Course {a.course_id} was not selected for scheduling.")
+    for assignment in solution.assignments:
+        course = courses.get(assignment.course_id)
+        room = rooms.get(assignment.room_id)
+
+        if course is None or assignment.course_id not in solution.scheduled_ids:
+            raise InvalidScheduleError(
+                f"Course {assignment.course_id} was not selected for scheduling."
+            )
+
         if room is None:
-            raise InvalidScheduleError(f"Room {a.room_id} does not exist.")
-        if (a.day, a.slot) not in problem.slots:
-            raise InvalidScheduleError(f"Slot ({a.day}, {a.slot}) does not exist.")
+            raise InvalidScheduleError(f"Room {assignment.room_id} does not exist.")
+
+        if not 1 <= assignment.meeting_index <= len(course.meetings):
+            raise InvalidScheduleError(
+                f"Invalid meeting index for course {course.id}."
+            )
+
+        meeting = course.meetings[assignment.meeting_index - 1]
+        expected_blocks = meeting.duration_minutes // 60
+
+        if assignment.duration_blocks != expected_blocks:
+            raise InvalidScheduleError(
+                f"Course {course.id}, meeting {assignment.meeting_index}: "
+                "incorrect meeting duration."
+            )
+
+        meeting_key = (course.id, assignment.meeting_index)
+        assigned_meetings[meeting_key] += 1
+
+        if assigned_meetings[meeting_key] > 1:
+            raise InvalidScheduleError(
+                f"Course {course.id}, meeting {assignment.meeting_index} "
+                "has multiple assignments."
+            )
+
         if room.capacity < course.enrolled_students:
             raise InvalidScheduleError(f"Room capacity too small for course {course.id}.")
+
         if course.requires_lab and not room.is_lab:
             raise InvalidScheduleError(f"Course {course.id} requires a laboratory.")
+
         if course.requires_projector and not room.has_projector:
             raise InvalidScheduleError(f"Course {course.id} requires a projector.")
+
         if course.requires_computers and not room.has_computers:
             raise InvalidScheduleError(f"Course {course.id} requires computers.")
 
-        course_slot = (course.id, a.day, a.slot)
-        room_slot = (room.id, a.day, a.slot)
-        group_slot = (course.semester_id, a.day, a.slot)
-        if course_slot in occupied_course_slots:
-            raise InvalidScheduleError(f"Course {course.id} has two sessions in one slot.")
-        if room_slot in occupied_rooms or room_slot in problem.busy_rooms:
-            raise InvalidScheduleError(f"Room {room.id} has conflicting sessions.")
-        if group_slot in occupied_groups or group_slot in problem.busy_groups:
-            raise InvalidScheduleError(f"Student group {course.semester_id} has conflicting sessions.")
-        teacher_slots = {(t.id, a.day, a.slot) for t in course.teachers}
-        if teacher_slots & (occupied_teachers | problem.busy_teachers):
-            raise InvalidScheduleError(f"Course {course.id} has a teacher conflict.")
-        occupied_course_slots.add(course_slot)
-        occupied_rooms.add(room_slot)
-        occupied_groups.add(group_slot)
-        occupied_teachers.update(teacher_slots)
-        counts[course.id] += 1
+        for offset in range(assignment.duration_blocks):
+            slot_index = assignment.slot + offset
+
+            if (assignment.day, slot_index) not in problem.slots:
+                raise InvalidScheduleError(
+                    f"Meeting of course {course.id} extends beyond available slots."
+                )
+
+            course_slot = (course.id, assignment.day, slot_index)
+            room_slot = (room.id, assignment.day, slot_index)
+            group_slot = (course.semester_id, assignment.day, slot_index)
+
+            if course_slot in occupied_course_slots:
+                raise InvalidScheduleError(
+                    f"Course {course.id} has overlapping meetings."
+                )
+
+            if room_slot in occupied_rooms or room_slot in problem.busy_rooms:
+                raise InvalidScheduleError(
+                    f"Room {room.id} has conflicting sessions."
+                )
+
+            if group_slot in occupied_groups or group_slot in problem.busy_groups:
+                raise InvalidScheduleError(
+                    f"Student group {course.semester_id} has conflicting sessions."
+                )
+
+            teacher_slots = {
+                (teacher.id, assignment.day, slot_index)
+                for teacher in course.teachers
+            }
+
+            if teacher_slots & (occupied_teachers | problem.busy_teachers):
+                raise InvalidScheduleError(
+                    f"Course {course.id} has a teacher conflict."
+                )
+
+            occupied_course_slots.add(course_slot)
+            occupied_rooms.add(room_slot)
+            occupied_groups.add(group_slot)
+            occupied_teachers.update(teacher_slots)
 
     for course in problem.courses:
-        expected = course.weekly_hours if course.id in solution.scheduled_ids else 0
-        if counts[course.id] != expected:
+        expected_meetings = (
+            len(course.meetings)
+            if course.id in solution.scheduled_ids
+            else 0
+        )
+
+        actual_meetings = sum(
+            assigned_meetings[(course.id, index)]
+            for index in range(1, len(course.meetings) + 1)
+        )
+
+        if actual_meetings != expected_meetings:
             raise InvalidScheduleError(
-                f"Course {course.id}: expected {expected} sessions, got {counts[course.id]}."
+                f"Course {course.id}: expected {expected_meetings} meetings, "
+                f"got {actual_meetings}."
             )

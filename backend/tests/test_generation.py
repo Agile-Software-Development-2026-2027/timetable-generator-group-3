@@ -4,7 +4,7 @@ from types import SimpleNamespace
 
 from app.engine.facts import Problem
 from app.engine.reasons import unscheduled_course_reason
-from app.models import Course, Degree, Room, ScheduleSession, Semester, Year
+from app.models import Course, CourseMeeting, Degree, Room, ScheduleSession, Semester, Year
 
 
 def test_generation_creates_exact_hours_and_can_regenerate(client, session, course):
@@ -14,14 +14,14 @@ def test_generation_creates_exact_hours_and_can_regenerate(client, session, cour
 
     first = client.post("/timetable/generate", json=payload)
     assert first.status_code == 200, first.text
-    assert first.json() == {"status": "ok", "sessions_created": 4, "unscheduled": []}
+    assert first.json() == {"status": "ok", "sessions_created": 2, "unscheduled": []}
 
     second = client.post("/timetable/generate", json=payload)
     assert second.status_code == 200, second.text
-    assert second.json()["sessions_created"] == 4
+    assert second.json()["sessions_created"] == 2
     sessions = client.get("/timetable/sessions").json()
-    assert len(sessions) == 4  # replacement rather than duplication
-    assert len({(s["weekday"], s["start_time"]) for s in sessions}) == 4
+    assert len(sessions) == 2  # replacement rather than duplication
+    assert len({(s["weekday"], s["start_time"]) for s in sessions}) == 2
 
 
 def test_no_eligible_room_does_not_erase_existing_schedule(client, session, course):
@@ -56,6 +56,7 @@ def test_over_capacity_lab_returns_partial_and_saves_only_valid_sessions(
         weekly_hours=2,
         enrolled_students=60,
         requires_lab=True,
+        meetings=[CourseMeeting(duration_minutes=120)],
     )
     session.add_all([lecture_room, undersized_lab, smaller_lab, lab_course])
     session.commit()
@@ -65,7 +66,7 @@ def test_over_capacity_lab_returns_partial_and_saves_only_valid_sessions(
     assert result.status_code == 200, result.text
     body = result.json()
     assert body["status"] == "partial"
-    assert body["sessions_created"] == course.weekly_hours
+    assert body["sessions_created"] == 2
     assert len(body["unscheduled"]) == 1
     assert body["unscheduled"][0]["course_id"] == lab_course.id
     assert body["unscheduled"][0]["name"] == "Overcapacity Laboratory"
@@ -76,7 +77,7 @@ def test_over_capacity_lab_returns_partial_and_saves_only_valid_sessions(
     assert "TINY-LAB" not in body["unscheduled"][0]["reason"]
 
     saved = client.get("/timetable/sessions").json()
-    assert len(saved) == course.weekly_hours
+    assert len(saved) == 2
     assert all(item["course_id"] == course.id for item in saved)
     assert all(item["room_code"] == "LECTURE" for item in saved)
 
@@ -84,12 +85,19 @@ def test_over_capacity_lab_returns_partial_and_saves_only_valid_sessions(
 def test_unscheduled_reason_identifies_teacher_and_grid_constraints():
     teacher = SimpleNamespace(id=2, name="Carlo Adornetto")
     room = SimpleNamespace(
-        id=1, code="LECTURE", capacity=100, is_lab=False, has_projector=False,
+        id=1, code="LECTURE", capacity=100, is_lab=False, has_projector=False, has_computers=False,
     )
     course = SimpleNamespace(
-        id=1, name="Example", semester_id=1, weekly_hours=1,
-        enrolled_students=20, requires_lab=False, requires_projector=False,
+        id=1,
+        name="Example",
+        semester_id=1,
+        weekly_hours=2,
+        enrolled_students=20,
+        requires_lab=False,
+        requires_projector=False,
+        requires_computers=False,
         teachers=[teacher],
+        meetings=[SimpleNamespace(duration_minutes=120)],
     )
     problem = Problem(
         courses=[course], rooms=[room], slots={(0, 0): (time(9), time(10))},

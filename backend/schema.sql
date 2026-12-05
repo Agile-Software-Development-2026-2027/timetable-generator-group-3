@@ -79,7 +79,6 @@ CREATE TABLE course (
     semester_id INTEGER NOT NULL,
     weekly_hours INTEGER NOT NULL,
     enrolled_students INTEGER NOT NULL,
-    session_duration_minutes INTEGER DEFAULT 60 NOT NULL,
     requires_computers BOOLEAN DEFAULT '0' NOT NULL,
     requires_lab BOOLEAN DEFAULT '0' NOT NULL,
     requires_projector BOOLEAN DEFAULT '0' NOT NULL,
@@ -88,11 +87,19 @@ CREATE TABLE course (
     CONSTRAINT ck_course_weekly_hours_positive CHECK (weekly_hours > 0),
     CONSTRAINT ck_course_enrolled_students_positive CHECK (enrolled_students > 0),
     CONSTRAINT ck_course_name_not_empty CHECK (length(trim(name)) > 0),
-    CONSTRAINT ck_course_session_duration_positive CHECK (session_duration_minutes > 0),
-	CONSTRAINT ck_course_duration_divides_weekly_hours CHECK ((weekly_hours * 60) % session_duration_minutes = 0),
-	FOREIGN KEY(degree_id) REFERENCES degree (id) ON DELETE RESTRICT,
+    FOREIGN KEY(degree_id) REFERENCES degree (id) ON DELETE RESTRICT,
     FOREIGN KEY(year_id) REFERENCES year (id) ON DELETE RESTRICT,
     FOREIGN KEY(semester_id) REFERENCES semester (id) ON DELETE CASCADE
+);
+
+CREATE TABLE course_meeting (
+    id SERIAL NOT NULL,
+    course_id INTEGER NOT NULL,
+    duration_minutes INTEGER NOT NULL,
+    PRIMARY KEY (id),
+    CONSTRAINT ck_course_meeting_duration
+        CHECK (duration_minutes IN (120, 180)),
+    FOREIGN KEY(course_id) REFERENCES course (id) ON DELETE CASCADE
 );
 
 CREATE TABLE course_teacher (

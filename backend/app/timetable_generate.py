@@ -88,9 +88,19 @@ def generate_timetable(payload: GenerateInput, session: Database):
         scoped_ids = [c.id for c in problem.courses]
         session.execute(delete(ScheduleSession).where(ScheduleSession.course_id.in_(scoped_ids)))
         for a in solution.assignments:
-            start, end = problem.slots[(a.day, a.slot)]
-            session.add(ScheduleSession(course_id=a.course_id, room_id=a.room_id,
-                                        weekday=a.day, start_time=start, end_time=end))
+            start = problem.slots[(a.day, a.slot)][0]
+            last_slot = a.slot + a.duration_blocks - 1
+            end = problem.slots[(a.day, last_slot)][1]
+        
+            session.add(
+                ScheduleSession(
+                    course_id=a.course_id,
+                    room_id=a.room_id,
+                    weekday=a.day,
+                    start_time=start,
+                    end_time=end,
+                )
+            )
         session.commit()
         return GenerateResult(
             status="partial" if missing else "ok",

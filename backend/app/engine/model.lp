@@ -64,10 +64,10 @@ different(C,I1,C,I2) :-
 :- occupied(C,I,_,D,T), group(C,G), busy_group(G,D,T).
 
 % KAN-53: travel buffer between different meetings in different rooms.
+% First meeting ends before the second starts.
 :- assign(C1,I1,R1,D,S1),
    meeting(C1,I1,L1),
    assign(C2,I2,R2,D,S2),
-   meeting(C2,I2,_),
    different(C1,I1,C2,I2),
    group(C1,G),
    group(C2,G),
@@ -77,17 +77,16 @@ different(C,I1,C,I2) :-
    buffer_slots(B),
    S2-E1 <= B.
 
-% Prefer the smallest eligible room.
-wasted_seats(C,I,R,W) :-
-    assign(C,I,R,_,_),
-    students(C,N),
-    room(R,Cap),
-    W = Cap-N.
-
-#minimize { W@1,C,I,R : wasted_seats(C,I,R,W) }.
-
-% Maximize fully scheduled courses' hours in partial mode.
-#maximize { H@2,C : scheduled(C), course(C,H), mode(partial) }.
-
-#show assign/5.
-#show scheduled/1.
+% Second meeting ends before the first starts.
+:- assign(C1,I1,R1,D,S1),
+   meeting(C1,I1,L1),
+   assign(C2,I2,R2,D,S2),
+   meeting(C2,I2,L2),
+   different(C1,I1,C2,I2),
+   group(C1,G),
+   group(C2,G),
+   R1 != R2,
+   E2 = S2+L2-1,
+   E2 < S1,
+   buffer_slots(B),
+   S1-E2 <= B.

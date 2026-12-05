@@ -1,6 +1,6 @@
 """Unit tests for the independent KAN-15 solution validator."""
-from types import SimpleNamespace as NS
 from datetime import time
+from types import SimpleNamespace as NS
 
 import pytest
 

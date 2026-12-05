@@ -28,7 +28,10 @@ def _minute(t: time) -> int:
 
 
 def build_problem(session: Session, degree_id: int, semester_id: int | None) -> Problem:
-    query = select(Course).options(selectinload(Course.teachers)).where(
+    query = select(Course).options(
+        selectinload(Course.teachers),
+        selectinload(Course.meetings),
+    ).where(
         Course.degree_id == degree_id
     ).order_by(Course.id)
     if semester_id is not None:
@@ -61,6 +64,11 @@ def build_problem(session: Session, degree_id: int, semester_id: int | None) -> 
             f"students({c.id},{c.enrolled_students}).",
             f"group({c.id},{c.semester_id}).",
         ))
+            for index, meeting in enumerate(c.meetings, start=1):
+            duration_blocks = meeting.duration_minutes // 60
+            lines.append(
+                f"meeting({c.id},{index},{duration_blocks})."
+            )
         if c.requires_lab:
             lines.append(f"requires_lab({c.id}).")
         if c.requires_computers:

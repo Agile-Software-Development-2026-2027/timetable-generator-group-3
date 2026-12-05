@@ -132,6 +132,10 @@ def course(session):
         semester_id=semester.id,
         weekly_hours=4,
         enrolled_students=80,
+        meetings=[
+            models.CourseMeeting(duration_minutes=120),
+            models.CourseMeeting(duration_minutes=120),
+        ],
     )
     session.add(course)
     session.commit()

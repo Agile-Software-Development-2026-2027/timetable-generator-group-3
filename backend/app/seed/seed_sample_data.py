@@ -14,10 +14,19 @@ from sqlalchemy import inspect, select
 from sqlalchemy.orm import Session
 
 from app.database import SessionLocal, engine
-from app.models import Course, Degree, Room, Semester, Teacher, Year
+from app.models import Course, CourseMeeting, Degree, Room, Semester, Teacher, Year
 
 DATA_DIR = Path(__file__).resolve().parent / "data"
-REQUIRED_TABLES = {"degree", "year", "semester", "course", "teacher", "course_teacher", "room"}
+REQUIRED_TABLES = {
+    "degree",
+    "year",
+    "semester",
+    "course",
+    "course_meeting",
+    "teacher",
+    "course_teacher",
+    "room",
+}
 
 def nonblank(value, label):
     if not isinstance(value, str) or not value.strip():
@@ -85,8 +94,20 @@ def validate(data):
         for field in ("weekly_hours", "enrolled_students"):
             positive(course[field], f"{course['name']}: {field}")
 
-        session_duration = course.get("session_duration_minutes", 60)
-        positive(session_duration, f"{course['name']}: session_duration_minutes")
+        meetings = course.get("meetings")
+        if not isinstance(meetings, list) or not meetings:
+            raise ValueError(f"{course['name']}: meetings must be a nonempty list")
+        
+        for duration in meetings:
+            if type(duration) is not int or duration not in (120, 180):
+                raise ValueError(
+                    f"{course['name']}: each meeting must be 120 or 180 minutes"
+                )
+        
+        if sum(meetings) != course["weekly_hours"] * 60:
+            raise ValueError(
+                f"{course['name']}: meeting durations must equal weekly_hours"
+            )
 
         for field in ("requires_lab", "requires_computers"):
             if type(course.get(field, False)) is not bool:
@@ -196,11 +217,21 @@ def load_dataset(session: Session, data: dict, *, reuse_existing_rooms: bool = F
             "year_id": year.id,
             "weekly_hours": item["weekly_hours"],
             "enrolled_students": item["enrolled_students"],
-            "session_duration_minutes": item.get("session_duration_minutes", 60),
             "requires_computers": item.get("requires_computers", False),
             "requires_lab": item["requires_lab"],
         }
         course = get_or_create(session, Course, {"semester_id": semester.id, "name": item["name"]}, values)
+        existing_meetings = [m.duration_minutes for m in course.meetings]
+        if existing_meetings and existing_meetings != item["meetings"]:
+            raise ValueError(
+                f"Existing meetings conflict with dataset for course {item['name']}"
+            )
+        
+        if not existing_meetings:
+            course.meetings.extend(
+                CourseMeeting(duration_minutes=duration)
+                for duration in item["meetings"]
+            )
         assigned = {t.identifier for t in course.teachers}
         for identifier in item["teacher_ids"]:
             if identifier not in assigned:

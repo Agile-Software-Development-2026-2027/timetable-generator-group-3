@@ -37,8 +37,8 @@ class SlotConfigInput(BaseModel):
     @field_validator("block_minutes")
     @classmethod
     def validate_block(cls, minutes: int) -> int:
-        if minutes <= 0:
-            raise ValueError("Block length must be greater than zero minutes.")
+        if minutes != 60:
+            raise ValueError("Block length must be exactly 60 minutes.")
         return minutes
 
     @model_validator(mode="after")

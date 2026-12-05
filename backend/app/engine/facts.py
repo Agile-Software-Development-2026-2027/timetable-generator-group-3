@@ -64,17 +64,20 @@ def build_problem(session: Session, degree_id: int, semester_id: int | None) -> 
             f"students({c.id},{c.enrolled_students}).",
             f"group({c.id},{c.semester_id}).",
         ))
-            for index, meeting in enumerate(c.meetings, start=1):
+
+        for index, meeting in enumerate(c.meetings, start=1):
             duration_blocks = meeting.duration_minutes // 60
             lines.append(
                 f"meeting({c.id},{index},{duration_blocks})."
             )
+
         if c.requires_lab:
             lines.append(f"requires_lab({c.id}).")
         if c.requires_computers:
             lines.append(f"requires_computers({c.id}).")
         if c.requires_projector:
             lines.append(f"requires_projector({c.id}).")
+
         for teacher in c.teachers:
             lines.append(f"teaches({teacher.id},{c.id}).")
     for r in rooms:

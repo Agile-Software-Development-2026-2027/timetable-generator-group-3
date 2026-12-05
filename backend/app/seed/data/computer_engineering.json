@@ -1,0 +1,229 @@
+{
+  "degree": {
+    "name": "Computer Engineering",
+    "academic_year": "2026/2027"
+  },
+  "years": [
+    {"number": 1, "semesters": [1, 2]},
+    {"number": 2, "semesters": [1, 2]},
+    {"number": 3, "semesters": [1, 2]}
+  ],
+  "rooms": [
+    {"code": "MT1"},
+    {"code": "MT5"},
+    {"code": "MT10"},
+    {"code": "MT11"},
+    {"code": "LAB-16C"},
+    {"code": "LAB-31A"},
+    {"code": "LAB-31B"}
+  ],
+  "teachers": [
+    {"name": "Demo Computer Engineering Lecturer 1", "identifier": "CE-DEMO-001"},
+    {"name": "Demo Computer Engineering Lecturer 2", "identifier": "CE-DEMO-002"},
+    {"name": "Demo Computer Engineering Lecturer 3", "identifier": "CE-DEMO-003"},
+    {"name": "Demo Computer Engineering Lecturer 4", "identifier": "CE-DEMO-004"},
+    {"name": "Demo Computer Engineering Lecturer 5", "identifier": "CE-DEMO-005"},
+    {"name": "Demo Computer Engineering Lecturer 6", "identifier": "CE-DEMO-006"}
+  ],
+  "courses": [
+    {
+      "name": "Analisi Matematica I",
+      "year": 1,
+      "semester": 1,
+      "weekly_hours": 6,
+      "session_duration_minutes": 180,
+      "enrolled_students": 65,
+      "requires_lab": false,
+      "requires_computers": false,
+      "teacher_ids": ["CE-DEMO-001"]
+    },
+    {
+      "name": "Algebra Lineare e Matematica Discreta",
+      "year": 1,
+      "semester": 1,
+      "weekly_hours": 6,
+      "session_duration_minutes": 180,
+      "enrolled_students": 65,
+      "requires_lab": false,
+      "requires_computers": false,
+      "teacher_ids": ["CE-DEMO-002"]
+    },
+    {
+      "name": "Fondamenti di Informatica",
+      "year": 1,
+      "semester": 1,
+      "weekly_hours": 6,
+      "session_duration_minutes": 180,
+      "enrolled_students": 65,
+      "requires_lab": true,
+      "requires_computers": true,
+      "teacher_ids": ["CE-DEMO-003"]
+    },
+    {
+      "name": "Fisica Generale",
+      "year": 1,
+      "semester": 2,
+      "weekly_hours": 6,
+      "session_duration_minutes": 180,
+      "enrolled_students": 62,
+      "requires_lab": false,
+      "requires_computers": false,
+      "teacher_ids": ["CE-DEMO-004"]
+    },
+    {
+      "name": "Programmazione Orientata agli Oggetti",
+      "year": 1,
+      "semester": 2,
+      "weekly_hours": 6,
+      "session_duration_minutes": 180,
+      "enrolled_students": 62,
+      "requires_lab": true,
+      "requires_computers": true,
+      "teacher_ids": ["CE-DEMO-003"]
+    },
+    {
+      "name": "Architettura degli Elaboratori",
+      "year": 1,
+      "semester": 2,
+      "weekly_hours": 6,
+      "session_duration_minutes": 180,
+      "enrolled_students": 62,
+      "requires_lab": false,
+      "requires_computers": false,
+      "teacher_ids": ["CE-DEMO-005"]
+    },
+    {
+      "name": "Analisi Matematica II",
+      "year": 2,
+      "semester": 1,
+      "weekly_hours": 6,
+      "session_duration_minutes": 180,
+      "enrolled_students": 55,
+      "requires_lab": false,
+      "requires_computers": false,
+      "teacher_ids": ["CE-DEMO-001"]
+    },
+    {
+      "name": "Algoritmi e Strutture Dati",
+      "year": 2,
+      "semester": 1,
+      "weekly_hours": 6,
+      "session_duration_minutes": 180,
+      "enrolled_students": 55,
+      "requires_lab": true,
+      "requires_computers": true,
+      "teacher_ids": ["CE-DEMO-003"]
+    },
+    {
+      "name": "Elettromagnetismo ed Elettrotecnica",
+      "year": 2,
+      "semester": 1,
+      "weekly_hours": 6,
+      "session_duration_minutes": 180,
+      "enrolled_students": 55,
+      "requires_lab": false,
+      "requires_computers": false,
+      "teacher_ids": ["CE-DEMO-004"]
+    },
+    {
+      "name": "Matematica II",
+      "year": 2,
+      "semester": 2,
+      "weekly_hours": 6,
+      "session_duration_minutes": 180,
+      "enrolled_students": 52,
+      "requires_lab": false,
+      "requires_computers": false,
+      "teacher_ids": ["CE-DEMO-001"]
+    },
+    {
+      "name": "Sistemi Operativi",
+      "year": 2,
+      "semester": 2,
+      "weekly_hours": 6,
+      "session_duration_minutes": 180,
+      "enrolled_students": 52,
+      "requires_lab": true,
+      "requires_computers": true,
+      "teacher_ids": ["CE-DEMO-005"]
+    },
+    {
+      "name": "Fondamenti di Automatica",
+      "year": 2,
+      "semester": 2,
+      "weekly_hours": 6,
+      "session_duration_minutes": 180,
+      "enrolled_students": 52,
+      "requires_lab": false,
+      "requires_computers": false,
+      "teacher_ids": ["CE-DEMO-006"]
+    },
+    {
+      "name": "Ingegneria del Software",
+      "year": 3,
+      "semester": 1,
+      "weekly_hours": 6,
+      "session_duration_minutes": 180,
+      "enrolled_students": 45,
+      "requires_lab": false,
+      "requires_computers": false,
+      "teacher_ids": ["CE-DEMO-002"]
+    },
+    {
+      "name": "Reti di Calcolatori",
+      "year": 3,
+      "semester": 1,
+      "weekly_hours": 6,
+      "session_duration_minutes": 180,
+      "enrolled_students": 45,
+      "requires_lab": true,
+      "requires_computers": true,
+      "teacher_ids": ["CE-DEMO-005"]
+    },
+    {
+      "name": "Basi di Dati",
+      "year": 3,
+      "semester": 1,
+      "weekly_hours": 6,
+      "session_duration_minutes": 180,
+      "enrolled_students": 45,
+      "requires_lab": true,
+      "requires_computers": true,
+      "teacher_ids": ["CE-DEMO-003"]
+    },
+    {
+      "name": "Metodi Probabilistici e Ricerca Operativa",
+      "year": 3,
+      "semester": 2,
+      "weekly_hours": 6,
+      "session_duration_minutes": 180,
+      "enrolled_students": 40,
+      "requires_lab": false,
+      "requires_computers": false,
+      "teacher_ids": ["CE-DEMO-006"]
+    },
+    {
+      "name": "Sistemi Distribuiti",
+      "year": 3,
+      "semester": 2,
+      "weekly_hours": 6,
+      "session_duration_minutes": 180,
+      "enrolled_students": 40,
+      "requires_lab": true,
+      "requires_computers": true,
+      "teacher_ids": ["CE-DEMO-005"]
+    },
+    {
+      "name": "Progettazione di Sistemi Embedded",
+      "year": 3,
+      "semester": 2,
+      "weekly_hours": 6,
+      "session_duration_minutes": 180,
+      "enrolled_students": 40,
+      "requires_lab": true,
+      "requires_computers": true,
+      "teacher_ids": ["CE-DEMO-004"]
+    }
+  ],
+  "notes": "Synthetic demo dataset inspired by the UniCal Computer Engineering degree programme. Course names are based on published programme materials where applicable. Weekly hours, session durations, enrollments, teacher names and identifiers are synthetic estimates. Rooms reuse existing shared room codes without redefining their attributes."
+}

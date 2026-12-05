@@ -11,7 +11,7 @@ JSON files in `data/` describe academic structures, courses, teachers and rooms.
 | AI & Computer Science | 14 | 17 | 19 |
 | Mathematics | 19 | 6 | 3 |
 | Software Engineering | 18 | 6 | 3 |
-| Physics | To verify | 6 | 3 |
+| Physics | 20 | 6 | 3 |
 | Computer Engineering | 18 | 6 | 7 |
 | Economics | 19 | 8 | 4 |
 | Electronic Engineering | 19 | 6 | 7 |

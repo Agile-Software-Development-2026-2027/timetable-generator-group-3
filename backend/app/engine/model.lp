@@ -90,3 +90,6 @@ different(C,I1,C,I2) :-
    E2 < S1,
    buffer_slots(B),
    S1-E2 <= B.
+
+#show assign/5.
+#show scheduled/1.

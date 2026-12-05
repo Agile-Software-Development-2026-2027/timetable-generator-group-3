@@ -1,50 +1,93 @@
-% KAN-15/KAN-16 — ASP timetable: dynamic facts are supplied by facts.py.
-% strict schedules all courses; partial schedules complete courses only.
+% KAN-15/KAN-16 — ASP timetable with 120/180-minute meetings.
+
+% Strict schedules all courses; partial schedules complete courses only.
 scheduled(C) :- course(C,_), mode(strict).
 { scheduled(C) } :- course(C,_), mode(partial).
 
-% Room eligibility: hard constraints on capacity, lab and projector requirements.
+% A meeting can start only if all its consecutive slots exist.
+valid_start(C,I,D,S) :-
+    meeting(C,I,L),
+    slot(D,S),
+    slot(D,S+L-1).
+
+% Room eligibility.
 invalid_room(C,R) :- students(C,N), room(R,Capacity), N > Capacity.
 invalid_room(C,R) :- requires_lab(C), room(R,_), not is_lab(R).
 invalid_room(C,R) :- requires_computers(C), room(R,_), not has_computers(R).
 invalid_room(C,R) :- requires_projector(C), room(R,_), not has_projector(R).
 eligible(C,R) :- course(C,_), room(R,_), not invalid_room(C,R).
 
-% Every selected course receives exactly H distinct blocks.
-H { assign(C,R,D,S) : eligible(C,R), slot(D,S) } H :-
-    course(C,H), scheduled(C).
+% Exactly one assignment for each meeting of every scheduled course.
+1 { assign(C,I,R,D,S) :
+    eligible(C,R), valid_start(C,I,D,S) } 1 :-
+    meeting(C,I,_), scheduled(C).
 
-% A room and a student group each have at most one session per block.
-:- assign(C1,R,D,S), assign(C2,R,D,S), C1 < C2.
-:- assign(C,R1,D,S), assign(C,R2,D,S), R1 < R2.
-:- assign(C1,_,D,S), assign(C2,_,D,S), C1 < C2,
-   group(C1,G), group(C2,G).
+% Expand each meeting into all occupied hourly slots.
+occupied(C,I,R,D,T) :-
+    assign(C,I,R,D,S),
+    meeting(C,I,L),
+    T = S..S+L-1.
 
-% KAN-53: leave enough travel time when a student group changes rooms.
-% Slots are consecutive integers within each day. Same-room transitions
-% do not require a buffer. This also covers two blocks of the same course.
-:- assign(C1,R1,D,S1), assign(C2,R2,D,S2),
-   group(C1,G), group(C2,G), R1 != R2,
-   buffer_slots(B), S1 < S2, S2 - S1 <= B.
+% Identify pairs of distinct meetings.
+different(C1,I1,C2,I2) :-
+    meeting(C1,I1,_),
+    meeting(C2,I2,_),
+    C1 < C2.
 
-% Teachers may teach multiple courses but never simultaneously.
-:- assign(C1,_,D,S), assign(C2,_,D,S), C1 < C2,
-   teaches(T,C1), teaches(T,C2).
+different(C,I1,C,I2) :-
+    meeting(C,I1,_),
+    meeting(C,I2,_),
+    I1 < I2.
+
+% A room cannot host two different meetings simultaneously.
+:- occupied(C1,I1,R,D,T),
+   occupied(C2,I2,R,D,T),
+   different(C1,I1,C2,I2).
+
+% A student group cannot attend two meetings simultaneously.
+:- occupied(C1,I1,_,D,T),
+   occupied(C2,I2,_,D,T),
+   different(C1,I1,C2,I2),
+   group(C1,G),
+   group(C2,G).
+
+% Teachers cannot teach two different courses simultaneously.
+:- occupied(C1,I1,_,D,T),
+   occupied(C2,I2,_,D,T),
+   C1 < C2,
+   teaches(Teacher,C1),
+   teaches(Teacher,C2).
 
 % Existing sessions outside the replacement scope are fixed reservations.
-:- assign(C,R,D,S), busy_room(R,D,S).
-:- assign(C,_,D,S), teaches(T,C), busy_teacher(T,D,S).
-:- assign(C,_,D,S), group(C,G), busy_group(G,D,S).
+:- occupied(C,I,R,D,T), busy_room(R,D,T).
+:- occupied(C,I,_,D,T), teaches(Teacher,C), busy_teacher(Teacher,D,T).
+:- occupied(C,I,_,D,T), group(C,G), busy_group(G,D,T).
 
-% KAN-16 soft preference: prefer the smallest eligible room that still fits the group.
-% For each assignment, penalise by the room's capacity minus the number of enrolled
-% students.  Priority @1 is lower than the scheduling maximisation (@2), so the solver
-% always prefers to schedule more courses before trying to tighten room fit.
-wasted_seats(C,R,W) :- assign(C,R,_,_), students(C,N), room(R,Cap), W = Cap - N.
-#minimize { W@1,C,R : wasted_seats(C,R,W) }.
+% KAN-53: travel buffer between different meetings in different rooms.
+:- assign(C1,I1,R1,D,S1),
+   meeting(C1,I1,L1),
+   assign(C2,I2,R2,D,S2),
+   meeting(C2,I2,_),
+   different(C1,I1,C2,I2),
+   group(C1,G),
+   group(C2,G),
+   R1 != R2,
+   E1 = S1+L1-1,
+   E1 < S2,
+   buffer_slots(B),
+   S2-E1 <= B.
 
-% Maximize fully scheduled hours when the strict model is infeasible.
-% Priority @2 ensures scheduling completeness dominates room preference.
+% Prefer the smallest eligible room.
+wasted_seats(C,I,R,W) :-
+    assign(C,I,R,_,_),
+    students(C,N),
+    room(R,Cap),
+    W = Cap-N.
+
+#minimize { W@1,C,I,R : wasted_seats(C,I,R,W) }.
+
+% Maximize fully scheduled courses' hours in partial mode.
 #maximize { H@2,C : scheduled(C), course(C,H), mode(partial) }.
-#show assign/4.
+
+#show assign/5.
 #show scheduled/1.

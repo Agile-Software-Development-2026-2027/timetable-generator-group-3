@@ -83,7 +83,7 @@ def test_valid_solution_passes():
                 Assignment(1, 1, 1, 0, 0, 2),
                 Assignment(1, 1, 1, 0, 2, 2),
             ],
-            "expected 1 meetings",
+            "multiple assignments",
         ),
     ],
 )

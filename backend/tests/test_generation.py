@@ -1,12 +1,11 @@
 """KAN-15 endpoint integration checks (uses the project's SQLite test fixtures)."""
 
-import pytest
 from datetime import time
 from types import SimpleNamespace
 
 from app.engine.facts import Problem
 from app.engine.reasons import unscheduled_course_reason
-from app.models import Course, CourseMeeting, Degree, Room, ScheduleSession, Semester, Year
+from app.models import Course, CourseMeeting, Degree, Room, SlotConfig, ScheduleSession, Semester, Year
 
 
 def test_generation_creates_exact_hours_and_can_regenerate(director_generation_client, session, course):
@@ -21,7 +20,7 @@ def test_generation_creates_exact_hours_and_can_regenerate(director_generation_c
     second = director_generation_client.post("/timetable/generate", json=payload)
     assert second.status_code == 200, second.text
     assert second.json()["sessions_created"] == 2
-    sessions = client.get("/timetable/sessions").json()
+    sessions = director_generation_client.get("/timetable/sessions").json()
     assert len(sessions) == 2  # replacement rather than duplication
     assert len({(s["weekday"], s["start_time"]) for s in sessions}) == 2
 
@@ -86,7 +85,7 @@ def test_over_capacity_lab_returns_partial_and_saves_only_valid_sessions(
     )
     assert "TINY-LAB" not in body["unscheduled"][0]["reason"]
 
-    saved = client.get("/timetable/sessions").json()
+    saved = director_generation_client.get("/timetable/sessions").json()
     assert len(saved) == 2
     assert all(item["course_id"] == course.id for item in saved)
     assert all(item["room_code"] == "LECTURE" for item in saved)
@@ -154,7 +153,7 @@ def test_generation_preserves_outside_scope(director_generation_client, session,
     result = director_generation_client.post("/timetable/generate", json={"degree_id": course.degree_id})
     assert result.status_code == 200, result.text
     assert result.json()["status"] == "ok"
-    saved = client.get("/timetable/sessions").json()
+    saved = director_generation_client.get("/timetable/sessions").json()
     assert len(saved) == 3
     assert any(s["course_id"] == other.id and s["weekday"] == 0
                and s["start_time"].startswith("09:00") for s in saved)
@@ -192,9 +191,9 @@ def test_clear_removes_only_selected_degree_and_allows_regenerate(director_gener
                                 weekday=0, start_time=time(9), end_time=time(11)))
     session.commit()
 
-    generated = client.post("/timetable/generate", json={"degree_id": course.degree_id})
+    generated = director_generation_client.post("/timetable/generate", json={"degree_id": course.degree_id})
     assert generated.json()["sessions_created"] == 2
-    assert len(client.get("/timetable/sessions").json()) == 3
+    assert len(director_generation_client.get("/timetable/sessions").json()) == 3
 
     visible = director_generation_client.get("/timetable/sessions").json()
     assert len(visible) == 4
@@ -308,8 +307,6 @@ def _minutes(value):
     hours, minutes, _ = (int(part) for part in value.split(":"))
     return hours * 60 + minutes
 
-    regenerated = client.post("/timetable/generate", json={"degree_id": course.degree_id})
-    assert regenerated.json() == {"status": "ok", "sessions_created": 2, "unscheduled": []}
 
 # KAN-52: on a 30-minute grid a 60-minute session spans two consecutive blocks
 # and is saved as one row with its real start and end time.

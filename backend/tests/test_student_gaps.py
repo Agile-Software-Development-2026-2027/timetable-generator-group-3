@@ -111,9 +111,7 @@ def test_better_timetable_has_lower_score():
     )
 
     forced_problem = make_block_problem(
-        BASE_FACTS
-        + " :- not placed(1,1,1,0,0)."
-        + " :- not placed(2,1,1,0,3).",
+        BASE_FACTS + " :- not placed(1,1,1,0,0)." + " :- not placed(2,1,1,0,3).",
         courses,
         slots_per_day=4,
     )
@@ -145,7 +143,6 @@ def test_session_spreading_retains_higher_priority():
     assert result.gaps == 0
 
 
-
 def test_edge_slots_count_multiblock_occupancy():
     problem = make_block_problem(
         BASE_FACTS + " :- not placed(1,2,1,0,0).",
@@ -160,7 +157,7 @@ def test_edge_slots_count_multiblock_occupancy():
     assert result.room_changes == 0
 
 
-def test_room_changes_count_consecutive_group_sessions():
+def test_room_changes_count_extra_rooms_per_course_not_group_transitions():
     problem = make_block_problem(
         BASE_FACTS
         + " room(2,100)."
@@ -176,7 +173,8 @@ def test_room_changes_count_consecutive_group_sessions():
     assert result is not None
     assert result.gaps == 1
     assert result.edge_slots == 2
-    assert result.room_changes == 1
+    # Two DIFFERENT courses in different rooms are not KAN-64 room changes.
+    assert result.room_changes == 0
 
 
 def test_single_slot_is_not_counted_twice_as_edge():

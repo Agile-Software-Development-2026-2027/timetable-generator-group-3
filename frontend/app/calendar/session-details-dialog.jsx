@@ -14,6 +14,7 @@ const WEEKDAYS = [
 
 export default function SessionDetailsDialog({
   session,
+  courseSessions = [],
   onClose,
   children,
 }) {
@@ -25,10 +26,29 @@ export default function SessionDetailsDialog({
   const timeRange =
     `${session.start_time.slice(0, 5)}\u2013${session.end_time.slice(0, 5)}`;
 
+  // All weekly sessions, not just calendar-filtered sessions. No extra API call.
+  const weeklySessions = courseSessions.filter(
+    (entry) => entry.course_id === session.course_id
+  );
+  const roomCodes = [...new Set(
+    weeklySessions
+      .filter((entry) => entry.room_id != null)
+      .map((entry) => entry.room_code || String(entry.room_id))
+  )].sort();
+  const hasUnassigned = weeklySessions.some((entry) => entry.room_id == null);
+  const weeklyRoomStatus = !weeklySessions.length
+    ? "Room assignments unavailable"
+    : hasUnassigned
+      ? `Room assignments incomplete${roomCodes.length ? ` (rooms: ${roomCodes.join(", ")})` : ""}`
+      : roomCodes.length === 1
+        ? "Same room all week"
+        : `Rooms used this week: ${roomCodes.join(", ")}`;
+
   const details = [
     ["Day", WEEKDAYS[session.weekday]],
     ["Time", timeRange],
     ["Room", session.room_code || "Not assigned"],
+    ["Weekly room use", weeklyRoomStatus],
     ["Degree programme", session.degree_name || "Not assigned"],
     [
       teacherNames.length === 1 ? "Teacher" : "Teachers",

@@ -95,8 +95,8 @@ def test_invalid_assignments_rejected(assignments, expected):
 
 def test_teacher_clash_rejected_even_across_groups():
     problem = make_problem()
-    with pytest.raises(InvalidScheduleError, match="Teacher"):
-        validate_solution(
+    with pytest.raises(InvalidScheduleError, match="teacher conflict"):
+    validate_solution(
             problem,
             Solution(
                 [

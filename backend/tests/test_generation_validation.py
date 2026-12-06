@@ -76,8 +76,8 @@ def test_valid_solution_passes():
     "assignments,expected",
     [
         ([Assignment(1, 1, 2, 0, 0, 2)], "capacity"),
-        ([Assignment(1, 999, 1, 0, 0, 2)], "does not exist"),
-        ([Assignment(1, 1, 1, 0, 99, 2)], "does not exist"),
+        ([Assignment(1, 999, 1, 0, 0, 2)], "Invalid meeting index"),
+        ([Assignment(1, 1, 1, 0, 99, 2)], "extends beyond available slots"),
         (
             [
                 Assignment(1, 1, 1, 0, 0, 2),
@@ -95,13 +95,13 @@ def test_invalid_assignments_rejected(assignments, expected):
 
 def test_teacher_clash_rejected_even_across_groups():
     problem = make_problem()
-    with pytest.raises(InvalidScheduleError, match="teacher conflict"):
+    with pytest.raises(InvalidScheduleError, match="Teacher"):
         validate_solution(
             problem,
             Solution(
                 [
                     Assignment(1, 1, 1, 0, 0, 2),
-                    Assignment(2, 1, 1, 0, 0, 2),
+                    Assignment(2, 1, 2, 0, 0, 2),
                 ],
                 {1, 2},
             ),

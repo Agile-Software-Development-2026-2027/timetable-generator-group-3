@@ -1458,7 +1458,7 @@ export default function TimetablePage() {
                   ["Student gap slots", generationResult.optimisation.gaps],
                   ["Edge slots", generationResult.optimisation.edge_slots],
                   ["Same-day sessions", generationResult.optimisation.same_day_sessions],
-                  ["Room changes", generationResult.optimisation.room_changes],
+                  ["Extra rooms per course", generationResult.optimisation.room_changes],
                 ].map(([label, value]) => (
                   <div key={label} className="col-6">
                     <div className="border rounded-3 p-2 h-100">
@@ -1514,6 +1514,7 @@ export default function TimetablePage() {
       {selectedSession && (
         <SessionDetailsDialog
           session={selectedSession}
+          courseSessions={sessions}
           onClose={() => setSelectedSession(null)}
         >
           {selectedSessionConflicts.length > 0 && (

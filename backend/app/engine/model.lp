@@ -140,7 +140,7 @@ new_teaching_run(T,D,S2,N+1) :-
 %   @3 spread a course's sessions over different days (KAN-55)
 %   @2 student gaps (KAN-41), teacher preferred slots (KAN-57)
 %      and preferred part of day (KAN-72)
-%   @1 room fit (KAN-16) and edge slots (KAN-56)
+%   @1 room fit (KAN-16), edge slots (KAN-56), room consistency (KAN-64)
 
 % KAN-55 soft preference: spread a course's sessions over different days.
 % same_day(C,D,S) is a session of C starting at S that is not the first one of
@@ -159,6 +159,13 @@ same_day(C,D,S2) :- starts(C,D,S1), starts(C,D,S2), S1 < S2.
 % more courses, spread them and honour teacher preferences before tightening room fit.
 wasted_seats(C,R,W) :- assign(C,R,_,_), students(C,N), room(R,Cap), W = Cap - N.
 #minimize { W@1,C,R : wasted_seats(C,R,W) }.
+
+% KAN-64 soft preference: use one room per course per week.
+% Count additional distinct rooms, not individual room transitions.
+% Alternative rooms remain available when required.
+uses(C,R) :- assign(C,R,_,_).
+extra_rooms(C,N-1) :- course(C,_), N = #count { R : uses(C,R) }, N > 1.
+#minimize { K@1,room_consistency,C : extra_rooms(C,K) }.
 
 % KAN-56 soft preference: avoid the first and last blocks of each day.
 % Daily minimum and maximum slots exclude internal gaps such as lunch.

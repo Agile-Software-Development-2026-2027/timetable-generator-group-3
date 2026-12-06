@@ -318,7 +318,7 @@ it("KAN-41 displays all optimisation quality metrics", async () => {
     ["Student gap slots", "2"],
     ["Edge slots", "3"],
     ["Same-day sessions", "1"],
-    ["Room changes", "4"],
+    ["Extra rooms per course", "4"],
   ];
 
   for (const [label, value] of metrics) {

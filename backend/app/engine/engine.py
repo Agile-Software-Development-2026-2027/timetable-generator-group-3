@@ -1,8 +1,8 @@
 """Clingo integration: strict solution first, whole-course partial fallback."""
+
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from itertools import pairwise
 from pathlib import Path
 from time import monotonic
 
@@ -39,11 +39,11 @@ class Solution:
 
 
 def _measure_quality(problem: Problem, solution: Solution) -> None:
-    """Count descriptive edge-slot and room-change patterns.
+    """Count descriptive edge-slot and per-course weekly room-use patterns.
 
     Edge slots count occupied group blocks at daily grid boundaries.
-    Room changes count consecutive sessions in different rooms,
-    within the same semester group and day.
+    KAN-64 room_changes counts extra distinct rooms per course over the week,
+    matching extra_rooms/2 in model.lp (not room transitions per day).
     """
     group_by_course = {c.id: c.semester_id for c in problem.courses}
 
@@ -58,11 +58,11 @@ def _measure_quality(problem: Problem, solution: Solution) -> None:
     }
 
     occupied_edges: set[tuple[int, int, int]] = set()
-    grouped: dict[tuple[int, int], list[Assignment]] = {}
+    course_rooms: dict[int, set[int]] = {}
 
     for assignment in solution.assignments:
         group = group_by_course[assignment.course_id]
-        grouped.setdefault((group, assignment.day), []).append(assignment)
+        course_rooms.setdefault(assignment.course_id, set()).add(assignment.room_id)
 
         for day, slot in problem.covered_slots(
             assignment.course_id,
@@ -74,14 +74,7 @@ def _measure_quality(problem: Problem, solution: Solution) -> None:
                 occupied_edges.add((group, day, slot))
 
     solution.edge_slots = len(occupied_edges)
-
-    solution.room_changes = 0
-    for assignments in grouped.values():
-        ordered = sorted(assignments, key=lambda a: a.slot)
-        solution.room_changes += sum(
-            first.room_id != second.room_id
-            for first, second in pairwise(ordered)
-        )
+    solution.room_changes = sum(len(rooms) - 1 for rooms in course_rooms.values())
 
 
 def _run_model(problem: Problem, mode: str, remaining: float) -> Solution | None:
@@ -90,7 +83,11 @@ def _run_model(problem: Problem, mode: str, remaining: float) -> Solution | None
     # (i.e. the room-preference minimisation in model.lp is actually honoured).
     # The on_model callback keeps the last (best) model seen within the time budget.
     ctl = clingo.Control(["--models=0", "--warn=none"])
-    ctl.add("base", [], problem.facts + f"\nmode({mode}).\n" + MODEL_PATH.read_text(encoding="utf-8"))
+    ctl.add(
+        "base",
+        [],
+        problem.facts + f"\nmode({mode}).\n" + MODEL_PATH.read_text(encoding="utf-8"),
+    )
     ctl.ground([("base", [])])
 
     current: Solution | None = None
@@ -101,8 +98,11 @@ def _run_model(problem: Problem, mode: str, remaining: float) -> Solution | None
         # placed(C,B,R,D,S): a B-block session of course C in room R at (D,S).
         assignments = [
             Assignment(c.number, r.number, d.number, s.number, b.number)
-            for c, b, r, d, s in (a.arguments for a in atoms
-                                  if a.name == "placed" and len(a.arguments) == 5)
+            for c, b, r, d, s in (
+                a.arguments
+                for a in atoms
+                if a.name == "placed" and len(a.arguments) == 5
+            )
         ]
         scheduled = {a.arguments[0].number for a in atoms if a.name == "scheduled"}
         candidate = Solution(
@@ -110,14 +110,11 @@ def _run_model(problem: Problem, mode: str, remaining: float) -> Solution | None
             scheduled_ids=scheduled,
             score=list(model.cost),
             gaps=sum(
-                atom.name == "student_gap"
-                and len(atom.arguments) == 3
+                atom.name == "student_gap" and len(atom.arguments) == 3
                 for atom in atoms
             ),
             same_day_sessions=sum(
-                atom.name == "same_day"
-                and len(atom.arguments) == 3
-                for atom in atoms
+                atom.name == "same_day" and len(atom.arguments) == 3 for atom in atoms
             ),
         )
 
@@ -149,12 +146,14 @@ def solve(problem: Problem) -> Solution | None:
     slots_per_group = len(problem.slots)
     group_blocks: dict[int, int] = {}
     for c in problem.courses:
-        group_blocks[c.semester_id] = (
-            group_blocks.get(c.semester_id, 0) + problem.required_blocks(c)
-        )
+        group_blocks[c.semester_id] = group_blocks.get(
+            c.semester_id, 0
+        ) + problem.required_blocks(c)
 
     # Prove impossibility early when a group requires more than its available slots.
-    impossible_capacity = any(blocks > slots_per_group for blocks in group_blocks.values())
+    impossible_capacity = any(
+        blocks > slots_per_group for blocks in group_blocks.values()
+    )
     if not impossible_capacity:
         strict = _run_model(problem, "strict", deadline - monotonic())
         if strict is not None and len(strict.scheduled_ids) == len(problem.courses):

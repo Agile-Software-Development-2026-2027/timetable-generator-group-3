@@ -101,12 +101,23 @@ Priority levels in `model.lp` (a higher level always wins over a lower one):
 | @4 | Maximise scheduled hours (partial mode only) | KAN-15 |
 | @3 | Spread a course's sessions over different days | KAN-55 |
 | @2 | Use the slots teachers marked as preferred | KAN-57 |
+| @2 | Minimise idle slots between student sessions | KAN-41 |
+| @2 | Honour preferred teaching part of day | KAN-72 |
 | @1 | Use the smallest room that fits the group | KAN-16 |
 | @1 | Avoid the first and last teaching blocks of each day | KAN-56 |
+| @1 | Prefer one room per course per week | KAN-64 |
 
 Scheduled hours stay at the top, so no preference ever makes the partial
-solver drop a course. Remaining soft constraints (compact days KAN-41, same room KAN-64)
-should fit into this ladder without going above @4.
+solver drop a course. KAN-41 student gap minimisation at @2 takes
+precedence over KAN-64 room consistency at @1.
+
+KAN-64 penalises each additional distinct room used by a course during
+the week. A course using N distinct rooms incurs a penalty of N-1.
+Alternative rooms remain permitted whenever necessary.
+
+The room_changes API metric counts extra rooms per course rather than
+consecutive room transitions. Room fit, edge slots and room consistency
+share priority @1 and may trade off against each other.
 
 KAN-56 penalises each occupied first or last teaching block of a day
 at priority @1. Daily minimum and maximum slot indices identify the

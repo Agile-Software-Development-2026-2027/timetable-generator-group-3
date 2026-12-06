@@ -443,3 +443,92 @@ it("KAN-41 preserves quality metrics after remounting", async () => {
 
   expect(quality).toHaveTextContent("[0,2,120]");
 });
+
+
+
+it("KAN-41 displays proven optimal status", async () => {
+  mockApi({
+    status: "ok",
+    sessions_created: 5,
+    total_sessions: 5,
+    unscheduled: [],
+    optimisation: {
+      ...kan41Quality,
+      optimality: "optimal",
+    },
+  });
+
+  render(<TimetablePage />);
+  await generate();
+
+  const dialog = await screen.findByRole("dialog", {
+    name: "Timetable generated",
+  });
+
+  const quality = within(dialog).getByRole("region", {
+    name: "Quality",
+  });
+
+  expect(
+    within(quality).getByText("Proven optimal solution")
+  ).toBeInTheDocument();
+});
+
+
+it("KAN-41 distinguishes best-found from optimal", async () => {
+  mockApi({
+    status: "ok",
+    sessions_created: 5,
+    total_sessions: 5,
+    unscheduled: [],
+    optimisation: {
+      ...kan41Quality,
+      optimality: "best_found",
+    },
+  });
+
+  render(<TimetablePage />);
+  await generate();
+
+  const dialog = await screen.findByRole("dialog", {
+    name: "Timetable generated",
+  });
+
+  const quality = within(dialog).getByRole("region", {
+    name: "Quality",
+  });
+
+  expect(
+    within(quality).getByText("Best-found solution")
+  ).toBeInTheDocument();
+
+  expect(
+    within(quality).queryByText("Proven optimal solution")
+  ).not.toBeInTheDocument();
+});
+
+
+it("KAN-41 handles older quality results without optimality", async () => {
+  mockApi({
+    status: "ok",
+    sessions_created: 5,
+    total_sessions: 5,
+    unscheduled: [],
+    optimisation: kan41Quality,
+  });
+
+  render(<TimetablePage />);
+  await generate();
+
+  const dialog = await screen.findByRole("dialog", {
+    name: "Timetable generated",
+  });
+
+  const quality = within(dialog).getByRole("region", {
+    name: "Quality",
+  });
+
+  expect(
+    within(quality).getByText("Optimality not recorded.")
+  ).toBeInTheDocument();
+});

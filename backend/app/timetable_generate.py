@@ -38,6 +38,7 @@ class OptimisationResult(BaseModel):
     edge_slots: int = 0
     same_day_sessions: int = 0
     room_changes: int = 0
+    optimality: Literal["optimal", "best_found", "no_solution"] = "no_solution"
 
 
 class GenerateResult(BaseModel):
@@ -148,6 +149,9 @@ def generate_timetable(payload: GenerateInput, session: Database, director: Dire
                 edge_slots=solution.edge_slots,
                 same_day_sessions=solution.same_day_sessions,
                 room_changes=solution.room_changes,
+                optimality=(
+                    "optimal" if solution.optimality_proven else "best_found"
+                ),
             ),
             sessions_created=len(solution.assignments),
             total_sessions=total,

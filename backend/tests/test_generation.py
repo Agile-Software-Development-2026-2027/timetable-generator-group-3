@@ -34,7 +34,7 @@ def test_generation_creates_exact_hours_and_can_regenerate(director_generation_c
     }
     assert set(quality) == {
         "score", "gaps", "edge_slots",
-        "same_day_sessions", "room_changes",
+        "same_day_sessions", "room_changes", "optimality",
     }
     assert quality["score"]
     assert all(isinstance(cost, int) for cost in quality["score"])
@@ -69,6 +69,7 @@ def test_no_eligible_room_does_not_erase_existing_schedule(director_generation_c
         "edge_slots": 0,
         "same_day_sessions": 0,
         "room_changes": 0,
+        "optimality": "no_solution",
     }
     assert result.json()["unscheduled"][0]["reason"] == (
         "Room capacity: No room fits 80 students: SMALL (10 seats)."
@@ -100,6 +101,9 @@ def test_over_capacity_lab_returns_partial_and_saves_only_valid_sessions(
     body = result.json()
     assert body["status"] == "partial"
     assert body["optimisation"]["score"]
+    assert body["optimisation"]["optimality"] in {
+        "optimal", "best_found",
+    }
     assert body["optimisation"]["gaps"] >= 0
     assert body["sessions_created"] == course.weekly_hours
     assert len(body["unscheduled"]) == 1
@@ -222,7 +226,7 @@ def test_clear_removes_only_selected_degree_and_allows_regenerate(director_gener
     }
     assert set(quality) == {
         "score", "gaps", "edge_slots",
-        "same_day_sessions", "room_changes",
+        "same_day_sessions", "room_changes", "optimality",
     }
     assert quality["score"]
     assert all(isinstance(cost, int) for cost in quality["score"])

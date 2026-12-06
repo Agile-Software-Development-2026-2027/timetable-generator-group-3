@@ -35,6 +35,7 @@ class Solution:
     same_day_sessions: int = 0
     edge_slots: int = 0
     room_changes: int = 0
+    optimality_proven: bool = False
 
 
 def _measure_quality(problem: Problem, solution: Solution) -> None:
@@ -129,9 +130,14 @@ def _run_model(problem: Problem, mode: str, remaining: float) -> Solution | None
         finished = handle.wait(max(0.01, remaining))
         if not finished:
             handle.cancel()
-        handle.get()  # ensure cancellation has finished before returning
+        solve_result = handle.get()
     if current is not None:
         current.timed_out = not finished
+        current.optimality_proven = (
+            finished
+            and solve_result.exhausted
+            and not solve_result.interrupted
+        )
         _measure_quality(problem, current)
     return current
 

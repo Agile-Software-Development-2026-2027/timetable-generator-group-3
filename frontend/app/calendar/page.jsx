@@ -1306,6 +1306,31 @@ export default function TimetablePage() {
               <p className="small text-muted mb-3">
                 Optimisation metrics for the generated sessions.
               </p>
+              <div className="small mb-3" role="status">
+                {generationResult.optimisation.optimality === "optimal" ? (
+                  <>
+                    <strong className="text-success">
+                      Proven optimal solution
+                    </strong>
+                    <div className="text-muted">
+                      Clingo completed the optimisation search for this model.
+                    </div>
+                  </>
+                ) : generationResult.optimisation.optimality === "best_found" ? (
+                  <>
+                    <strong className="text-warning-emphasis">
+                      Best-found solution
+                    </strong>
+                    <div className="text-muted">
+                      A feasible solution was found, but optimality was not proven.
+                    </div>
+                  </>
+                ) : (
+                  <span className="text-muted">
+                    Optimality not recorded.
+                  </span>
+                )}
+              </div>
               <dl className="row g-2 mb-3">
                 {[
                   ["Student gap slots", generationResult.optimisation.gaps],

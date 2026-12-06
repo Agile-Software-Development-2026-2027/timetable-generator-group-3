@@ -49,6 +49,14 @@ def _room_constraint_reason(course: Course, rooms: list[Room]) -> str:
                 f"No projector-equipped room fits: {_room_list(capacity_rooms)}.",
             )
 
+    if course.requires_computers:
+        computer_rooms = [room for room in capacity_rooms if room.has_computers]
+        if not computer_rooms:
+            return _reason(
+                "Room equipment",
+                f"No computer-equipped room fits: {_room_list(capacity_rooms)}.",
+            )
+
     return _reason("Room suitability", "No suitable room available.")
 
 
@@ -109,10 +117,11 @@ def unscheduled_course_reason(
             if teacher_id == teacher.id
         }
         busy_slots.update(
-            (assignment.day, assignment.slot)
+            (assignment.day, assignment.slot + offset)
             for assignment in assignments
             if assignment.course_id != course.id
             and teacher in courses_by_id[assignment.course_id].teachers
+            for offset in range(assignment.duration_blocks)
         )
         free_count = len(slots - busy_slots)
         if free_count < course.weekly_hours:
@@ -128,9 +137,10 @@ def unscheduled_course_reason(
             )
 
     group_busy_slots = externally_busy_group_slots | {
-        (assignment.day, assignment.slot)
+        (assignment.day, assignment.slot + offset)
         for assignment in assignments
         if courses_by_id[assignment.course_id].semester_id == course.semester_id
+        for offset in range(assignment.duration_blocks)
     }
     group_free_slots = slots - group_busy_slots
     if len(group_free_slots) < course.weekly_hours:
@@ -149,9 +159,10 @@ def unscheduled_course_reason(
             if room_id == room.id
         }
         busy_slots.update(
-            (assignment.day, assignment.slot)
+            (assignment.day, assignment.slot + offset)
             for assignment in assignments
             if assignment.room_id == room.id
+            for offset in range(assignment.duration_blocks)
         )
         free_slots = slots - busy_slots
         room_free_slots.update(free_slots)
@@ -174,10 +185,11 @@ def unscheduled_course_reason(
             if teacher_id == teacher.id
         }
         teacher_busy.update(
-            (assignment.day, assignment.slot)
+            (assignment.day, assignment.slot + offset)
             for assignment in assignments
             if assignment.course_id != course.id
             and teacher in courses_by_id[assignment.course_id].teachers
+            for offset in range(assignment.duration_blocks)
         )
         mutually_free_slots -= teacher_busy
     if len(mutually_free_slots) < course.weekly_hours:

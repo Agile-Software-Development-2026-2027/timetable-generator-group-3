@@ -96,16 +96,16 @@ def test_invalid_assignments_rejected(assignments, expected):
 def test_teacher_clash_rejected_even_across_groups():
     problem = make_problem()
     with pytest.raises(InvalidScheduleError, match="teacher conflict"):
-    validate_solution(
-            problem,
-            Solution(
-                [
-                    Assignment(1, 1, 1, 0, 0, 2),
-                    Assignment(2, 1, 2, 0, 0, 2),
-                ],
-                {1, 2},
-            ),
-        )
+        validate_solution(
+                problem,
+                Solution(
+                    [
+                        Assignment(1, 1, 1, 0, 0, 2),
+                        Assignment(2, 1, 2, 0, 0, 2),
+                    ],
+                    {1, 2},
+                ),
+            )
 
 
 def test_external_room_reservation_rejected():

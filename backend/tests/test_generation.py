@@ -123,19 +123,20 @@ def test_generation_preserves_outside_scope(client, session, course):
     session.flush()
     other = Course(name="Other course", degree_id=other_degree.id,
                    year_id=other_year.id, semester_id=other_sem.id,
-                   weekly_hours=1, enrolled_students=20)
+                   weekly_hours=2, enrolled_students=20,
+                                     meetings=[CourseMeeting(duration_minutes=120)])
     room = Room(code="MT1", capacity=110)
     session.add_all([other, room])
     session.flush()
     session.add(ScheduleSession(course_id=other.id, room_id=room.id,
-                                weekday=0, start_time=time(9), end_time=time(10)))
+                                weekday=0, start_time=time(9), end_time=time(11)))
     session.commit()
 
     result = client.post("/timetable/generate", json={"degree_id": course.degree_id})
     assert result.status_code == 200, result.text
     assert result.json()["status"] == "ok"
     saved = client.get("/timetable/sessions").json()
-    assert len(saved) == 5
+    assert len(saved) == 3
     assert any(s["course_id"] == other.id and s["weekday"] == 0
                and s["start_time"].startswith("09:00") for s in saved)
     assert not any(s["course_id"] == course.id and s["weekday"] == 0
@@ -156,16 +157,17 @@ def test_clear_removes_only_selected_degree_and_allows_regenerate(client, sessio
     session.flush()
     other = Course(name="Other course", degree_id=other_degree.id,
                    year_id=other_year.id, semester_id=other_sem.id,
-                   weekly_hours=1, enrolled_students=20)
+                   weekly_hours=2, enrolled_students=20
+                                      meetings=[CourseMeeting(duration_minutes=120)])
     session.add_all([other, Room(code="MT1", capacity=110)])
     session.flush()
     session.add(ScheduleSession(course_id=other.id, weekday=0,
-                                start_time=time(9), end_time=time(10)))
+                                start_time=time(9), end_time=time(11)))
     session.commit()
 
     generated = client.post("/timetable/generate", json={"degree_id": course.degree_id})
-    assert generated.json()["sessions_created"] == 4
-    assert len(client.get("/timetable/sessions").json()) == 5
+    assert generated.json()["sessions_created"] == 2
+    assert len(client.get("/timetable/sessions").json()) == 3
 
     cleared = client.delete(f"/timetable/sessions?degree_id={course.degree_id}")
     assert cleared.status_code == 204
@@ -173,7 +175,7 @@ def test_clear_removes_only_selected_degree_and_allows_regenerate(client, sessio
     assert [s["course_id"] for s in remaining] == [other.id]
 
     regenerated = client.post("/timetable/generate", json={"degree_id": course.degree_id})
-    assert regenerated.json() == {"status": "ok", "sessions_created": 4, "unscheduled": []}
+    assert regenerated.json() == {"status": "ok", "sessions_created": 2, "unscheduled": []}
 
 
 def test_clear_requires_existing_degree(client):

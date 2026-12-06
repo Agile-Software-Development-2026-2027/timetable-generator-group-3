@@ -98,7 +98,26 @@ def _minute(t: time) -> int:
     return t.hour * 60 + t.minute
 
 
-def build_problem(session: Session, degree_id: int, semester_id: int | None) -> Problem:
+def start_slots(slots, blocks):
+    available = set(slots)
+
+    return [
+        (day, index)
+        for day, index in sorted(available)
+        if all(
+            (day, index + offset) in available
+            for offset in range(blocks)
+        )
+    ]
+    
+
+def build_problem(
+    session: Session,
+    degree_id: int,
+    semester_id: int | None,
+    manual_edit: bool = False,
+    exclude_session_id: int | None = None,
+) -> Problem:
     query = select(Course).options(
         selectinload(Course.teachers),
         selectinload(Course.meetings),
@@ -133,7 +152,9 @@ def build_problem(session: Session, degree_id: int, semester_id: int | None) -> 
     lengths_in_use: set[int] = set()
     for c in courses:
         # KAN-52/KAN-78: part(C,B,N) — N weekly sessions of B consecutive blocks.
-        parts = session_lengths(c, config.block_minutes)
+        parts = [     
+            meeting.duration_minutes // config.block_minutes
+            for meeting in c.meetings ]
         session_parts[c.id] = parts
         lengths_in_use.update(parts)
         lines.extend((

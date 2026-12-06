@@ -32,12 +32,24 @@ class Unscheduled(BaseModel):
     reason: str
 
 
+class OptimisationResult(BaseModel):
+    score: list[int] = Field(default_factory=list)
+    gaps: int = 0
+    edge_slots: int = 0
+    same_day_sessions: int = 0
+    room_changes: int = 0
+    optimality: Literal["optimal", "best_found", "no_solution"] = "no_solution"
+
+
 class GenerateResult(BaseModel):
     status: Literal["ok", "partial", "infeasible"]
     sessions_created: int
     # KAN-77: sessions the generated scope needs (only the selected semester).
     total_sessions: int = 0
     unscheduled: list[Unscheduled]
+    optimisation: OptimisationResult = Field(
+        default_factory=OptimisationResult,
+    )
 
 
 class PreflightResult(BaseModel):
@@ -131,6 +143,16 @@ def generate_timetable(payload: GenerateInput, session: Database, director: Dire
         session.commit()
         return GenerateResult(
             status="partial" if missing else "ok",
+            optimisation=OptimisationResult(
+                score=solution.score,
+                gaps=solution.gaps,
+                edge_slots=solution.edge_slots,
+                same_day_sessions=solution.same_day_sessions,
+                room_changes=solution.room_changes,
+                optimality=(
+                    "optimal" if solution.optimality_proven else "best_found"
+                ),
+            ),
             sessions_created=len(solution.assignments),
             total_sessions=total,
             unscheduled=[Unscheduled(

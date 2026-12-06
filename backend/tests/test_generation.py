@@ -24,7 +24,24 @@ def test_generation_creates_exact_hours_and_can_regenerate(director_generation_c
 
     first = director_generation_client.post("/timetable/generate", json=payload)
     assert first.status_code == 200, first.text
-    assert first.json() == {"status": "ok", "sessions_created": 4, "total_sessions": 4, "unscheduled": []}
+    body = first.json()
+    quality = body.pop("optimisation")
+    assert body == {
+        "status": "ok",
+        "sessions_created": 4,
+        "total_sessions": 4,
+        "unscheduled": [],
+    }
+    assert set(quality) == {
+        "score", "gaps", "edge_slots",
+        "same_day_sessions", "room_changes", "optimality",
+    }
+    assert quality["score"]
+    assert all(isinstance(cost, int) for cost in quality["score"])
+    assert quality["gaps"] == 0
+    assert quality["same_day_sessions"] == 0
+    assert quality["room_changes"] == 0
+    assert quality["edge_slots"] >= 0
 
     second = director_generation_client.post("/timetable/generate", json=payload)
     assert second.status_code == 200, second.text
@@ -46,6 +63,14 @@ def test_no_eligible_room_does_not_erase_existing_schedule(director_generation_c
     assert result.status_code == 200
     assert result.json()["status"] == "infeasible"
     assert result.json()["sessions_created"] == 0
+    assert result.json()["optimisation"] == {
+        "score": [],
+        "gaps": 0,
+        "edge_slots": 0,
+        "same_day_sessions": 0,
+        "room_changes": 0,
+        "optimality": "no_solution",
+    }
     assert result.json()["unscheduled"][0]["reason"] == (
         "Room capacity: No room fits 80 students: SMALL (10 seats)."
     )
@@ -75,6 +100,11 @@ def test_over_capacity_lab_returns_partial_and_saves_only_valid_sessions(
     assert result.status_code == 200, result.text
     body = result.json()
     assert body["status"] == "partial"
+    assert body["optimisation"]["score"]
+    assert body["optimisation"]["optimality"] in {
+        "optimal", "best_found",
+    }
+    assert body["optimisation"]["gaps"] >= 0
     assert body["sessions_created"] == course.weekly_hours
     assert len(body["unscheduled"]) == 1
     assert body["unscheduled"][0]["course_id"] == lab_course.id
@@ -185,7 +215,25 @@ def test_clear_removes_only_selected_degree_and_allows_regenerate(director_gener
     ).one_or_none()
     assert remaining is not None
     regenerated = director_generation_client.post("/timetable/generate", json={"degree_id": course.degree_id})
-    assert regenerated.json() == {"status": "ok", "sessions_created": 4, "total_sessions": 4, "unscheduled": []}
+    assert regenerated.status_code == 200
+    body = regenerated.json()
+    quality = body.pop("optimisation")
+    assert body == {
+        "status": "ok",
+        "sessions_created": 4,
+        "total_sessions": 4,
+        "unscheduled": [],
+    }
+    assert set(quality) == {
+        "score", "gaps", "edge_slots",
+        "same_day_sessions", "room_changes", "optimality",
+    }
+    assert quality["score"]
+    assert all(isinstance(cost, int) for cost in quality["score"])
+    assert quality["gaps"] == 0
+    assert quality["same_day_sessions"] == 0
+    assert quality["room_changes"] == 0
+    assert quality["edge_slots"] >= 0
 
 
 def test_clear_requires_existing_degree(director_client):

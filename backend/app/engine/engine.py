@@ -1,7 +1,8 @@
 """Clingo integration: strict solution first, whole-course partial fallback."""
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
+from itertools import pairwise
 from pathlib import Path
 from time import monotonic
 
@@ -28,6 +29,59 @@ class Solution:
     assignments: list[Assignment]
     scheduled_ids: set[int]
     timed_out: bool = False
+    # KAN-41: quality metrics from the selected Clingo model.
+    score: list[int] = field(default_factory=list)
+    gaps: int = 0
+    same_day_sessions: int = 0
+    edge_slots: int = 0
+    room_changes: int = 0
+    optimality_proven: bool = False
+
+
+def _measure_quality(problem: Problem, solution: Solution) -> None:
+    """Count descriptive edge-slot and room-change patterns.
+
+    Edge slots count occupied group blocks at daily grid boundaries.
+    Room changes count consecutive sessions in different rooms,
+    within the same semester group and day.
+    """
+    group_by_course = {c.id: c.semester_id for c in problem.courses}
+
+    daily_slots: dict[int, list[int]] = {}
+    for day, slot in problem.slots:
+        daily_slots.setdefault(day, []).append(slot)
+
+    edges = {
+        (day, slot)
+        for day, slots in daily_slots.items()
+        for slot in (min(slots), max(slots))
+    }
+
+    occupied_edges: set[tuple[int, int, int]] = set()
+    grouped: dict[tuple[int, int], list[Assignment]] = {}
+
+    for assignment in solution.assignments:
+        group = group_by_course[assignment.course_id]
+        grouped.setdefault((group, assignment.day), []).append(assignment)
+
+        for day, slot in problem.covered_slots(
+            assignment.course_id,
+            assignment.day,
+            assignment.slot,
+            assignment.blocks,
+        ):
+            if (day, slot) in edges:
+                occupied_edges.add((group, day, slot))
+
+    solution.edge_slots = len(occupied_edges)
+
+    solution.room_changes = 0
+    for assignments in grouped.values():
+        ordered = sorted(assignments, key=lambda a: a.slot)
+        solution.room_changes += sum(
+            first.room_id != second.room_id
+            for first, second in pairwise(ordered)
+        )
 
 
 def _run_model(problem: Problem, mode: str, remaining: float) -> Solution | None:
@@ -51,16 +105,40 @@ def _run_model(problem: Problem, mode: str, remaining: float) -> Solution | None
                                   if a.name == "placed" and len(a.arguments) == 5)
         ]
         scheduled = {a.arguments[0].number for a in atoms if a.name == "scheduled"}
-        current = Solution(assignments, scheduled)
+        candidate = Solution(
+            assignments=assignments,
+            scheduled_ids=scheduled,
+            score=list(model.cost),
+            gaps=sum(
+                atom.name == "student_gap"
+                and len(atom.arguments) == 3
+                for atom in atoms
+            ),
+            same_day_sessions=sum(
+                atom.name == "same_day"
+                and len(atom.arguments) == 3
+                for atom in atoms
+            ),
+        )
+
+        # Compare raw costs lexicographically, highest priority first.
+        if current is None or candidate.score < current.score:
+            current = candidate
 
     # wait/cancel is supported on the solve handle; never run unbounded.
     with ctl.solve(on_model=remember, async_=True) as handle:
         finished = handle.wait(max(0.01, remaining))
         if not finished:
             handle.cancel()
-        handle.get()  # ensure cancellation has finished before returning
+        solve_result = handle.get()
     if current is not None:
         current.timed_out = not finished
+        current.optimality_proven = (
+            finished
+            and solve_result.exhausted
+            and not solve_result.interrupted
+        )
+        _measure_quality(problem, current)
     return current
 
 

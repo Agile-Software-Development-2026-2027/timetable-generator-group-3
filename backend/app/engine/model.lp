@@ -138,7 +138,8 @@ new_teaching_run(T,D,S2,N+1) :-
 % Soft priorities, highest first:
 %   @4 scheduling completeness (partial mode)
 %   @3 spread a course's sessions over different days (KAN-55)
-%   @2 teacher preferred slots (KAN-57) and part of day (KAN-72)
+%   @2 student gaps (KAN-41), teacher preferred slots (KAN-57)
+%      and preferred part of day (KAN-72)
 %   @1 room fit (KAN-16) and edge slots (KAN-56)
 
 % KAN-55 soft preference: spread a course's sessions over different days.
@@ -187,5 +188,33 @@ edge(D,S) :- last_slot(D,S).
 % Priority @4 ensures scheduling completeness dominates every preference:
 % spreading sessions or a teacher preference never makes the solver drop a course.
 #maximize { H@4,C : scheduled(C), course(C,H), mode(partial) }.
+
+% KAN-41: minimise idle slots between a group's first
+% and last occupied blocks on the same day.
+% Use occupies/4 so multi-block sessions count correctly.
+
+group_occupied(G,D,S) :-
+    group(C,G), occupies(C,_,D,S).
+
+group_occupied(G,D,S) :-
+    busy_group(G,D,S), group(_,G).
+
+occupied_before(G,D,S) :-
+    group_occupied(G,D,S1), slot(D,S), S1 < S.
+
+occupied_after(G,D,S) :-
+    group_occupied(G,D,S2), slot(D,S), S < S2.
+
+student_gap(G,D,S) :-
+    occupied_before(G,D,S),
+    occupied_after(G,D,S),
+    not group_occupied(G,D,S).
+
+% Each distinct idle slot contributes one penalty.
+% The tuple tag prevents collisions with other objectives.
+#minimize { 1@2,student_gap,G,D,S : student_gap(G,D,S) }.
+
 #show placed/5.
 #show scheduled/1.
+#show student_gap/3.
+#show same_day/3.

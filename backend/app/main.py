@@ -22,6 +22,7 @@ from app.slot_config import router as slot_config_router
 from app.courses import router as courses_router
 from app.timetable_generate import router as timetable_generate_router
 from app.users import router as users_router
+from app.teacher_workload import router as teacher_workload_router
 
 
 @asynccontextmanager
@@ -66,6 +67,7 @@ app.include_router(courses_router)
 app.include_router(slot_config_router)
 app.include_router(timetable_generate_router)
 app.include_router(users_router)
+app.include_router(teacher_workload_router)
 
 
 @app.get("/health")

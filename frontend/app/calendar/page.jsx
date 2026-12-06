@@ -8,6 +8,8 @@ import { PreflightPanel } from "./preflight-panel.jsx";
 import SessionDetailsDialog from "./session-details-dialog.jsx";
 import SessionCard from "./session-card.jsx";
 import { downloadTimetableCsv } from "./export-csv.mjs";
+import { VIEW_MODES, matchingOptions, roomOccupancy, sessionInView, teacherLoad } from "./view-by.mjs";
+import { RoomSummary, TeacherSummary } from "./view-summary.jsx";
 import { apiRequest as request, fetchPreflightWarnings } from "../../lib/api.js";
 import FullCalendar from "@fullcalendar/react";
 import interactionPlugin from "@fullcalendar/react/interaction";
@@ -62,8 +64,11 @@ function readableTextColor(hexColor) {
 
 export default function TimetablePage() {
   const auth = useAuth();
+  // KAN-81: "degree" (the original view), "room" or "teacher".
+  const [viewMode, setViewMode] = useState("degree");
+  // Manual editing stays in the degree view only.
   const canEditSessions =
-    auth.status === "signed-in" && auth.role === "director";
+    auth.status === "signed-in" && auth.role === "director" && viewMode === "degree";
 
   const [savingSession, setSavingSession] = useState(false);
   const [manualEditError, setManualEditError] = useState([]);
@@ -102,6 +107,13 @@ export default function TimetablePage() {
   const [selectedRoomId, setSelectedRoomId] = useState("");
   const [exporting, setExporting] = useState(false);
   const [exportError, setExportError] = useState("");
+  const [viewRoomId, setViewRoomId] = useState("");
+  const [viewTeacherId, setViewTeacherId] = useState("");
+  const [viewSearch, setViewSearch] = useState("");
+  const [teachers, setTeachers] = useState(null);
+  const [teachersError, setTeachersError] = useState("");
+  const [teacherLimits, setTeacherLimits] = useState(null);
+  const [teacherWorkload, setTeacherWorkload] = useState(null);
   const calendarRef = useRef(null);
   const calendarScopeInitializedRef = useRef(false);
   const calendarDegreeStructureRef = useRef(null);
@@ -203,6 +215,9 @@ export default function TimetablePage() {
           start_time: slotConfigResult.value.start_time.includes(":") ? slotConfigResult.value.start_time : `${slotConfigResult.value.start_time}:00`,
           end_time: slotConfigResult.value.end_time.includes(":") ? slotConfigResult.value.end_time : `${slotConfigResult.value.end_time}:00`,
           block_minutes: Number(slotConfigResult.value.block_minutes),
+          // KAN-81: the room occupancy leaves out the lunch break.
+          break_start: slotConfigResult.value.break_start ?? null,
+          break_end: slotConfigResult.value.break_end ?? null,
         });
       } else if (slotConfigResult.status === "fulfilled") {
         setSlotConfig(DEFAULT_SLOT_CONFIG);
@@ -692,12 +707,55 @@ export default function TimetablePage() {
     }
   }
 
+  // KAN-81: the teacher list is only needed once someone opens the teacher view.
+  useEffect(() => {
+    if (viewMode !== "teacher" || teachers) return undefined;
+    let active = true;
+    request("/teachers")
+      .then((list) => { if (active) { setTeachers(list); setTeachersError(""); } })
+      .catch((error) => { if (active) setTeachersError(error.message); });
+    return () => { active = false; };
+  }, [viewMode, teachers]);
+
+  // KAN-72: the selected teacher's workload limits, shown next to their load.
+  useEffect(() => {
+    if (viewMode !== "teacher" || !viewTeacherId) return undefined;
+    let active = true;
+    setTeacherLimits(null);
+    request(`/teachers/${encodeURIComponent(viewTeacherId)}/preferences`)
+      .then((limits) => { if (active) setTeacherLimits({ teacherId: viewTeacherId, limits, error: "" }); })
+      .catch((error) => { if (active) setTeacherLimits({ teacherId: viewTeacherId, limits: null, error: error.message }); });
+    return () => { active = false; };
+  }, [viewMode, viewTeacherId]);
+
+  // The calendar only shows the director's degrees (KAN-60); the limits apply to
+  // the teacher's whole week, so the totals come from the full workload. It is
+  // fetched again whenever the sessions on screen are refreshed.
+  useEffect(() => {
+    if (viewMode !== "teacher" || !viewTeacherId) return undefined;
+    let active = true;
+    request(`/teachers/${encodeURIComponent(viewTeacherId)}/workload`)
+      .then((workload) => { if (active) setTeacherWorkload({ teacherId: viewTeacherId, workload, error: "" }); })
+      .catch((error) => { if (active) setTeacherWorkload({ teacherId: viewTeacherId, workload: null, error: error.message }); });
+    return () => { active = false; };
+  }, [viewMode, viewTeacherId, sessions]);
+
+  function changeViewMode(mode) {
+    setViewMode(mode);
+    setViewSearch("");
+    setSelectedSession(null);
+  }
+
   // KAN-63: download the degree (and semester) selected in the calendar filters.
+  // KAN-81: in the room or teacher view, that room's or teacher's week.
   async function exportCsv() {
     setExporting(true);
     setExportError("");
     try {
-      await downloadTimetableCsv(calendarDegreeId, calendarSemesterId);
+      const search = calendarSearch;
+      if (viewMode === "room") await downloadTimetableCsv(null, null, { roomId: viewRoomId, search });
+      else if (viewMode === "teacher") await downloadTimetableCsv(null, null, { teacherId: viewTeacherId, search });
+      else await downloadTimetableCsv(calendarDegreeId, calendarSemesterId, { yearId: calendarYearId, search });
     } catch (error) {
       setExportError(error.message);
     } finally {
@@ -860,8 +918,10 @@ export default function TimetablePage() {
     ? sessionConflicts.get(selectedSession.id) ?? []
     : [];
 
+  const viewSelectionId = viewMode === "room" ? viewRoomId : viewTeacherId;
   const visibleSessions = sessions.filter((item) => {
-    if (hasCalendarFilter && !calendarCourseIds.has(item.course_id)) return false;
+    if (viewMode === "degree" && hasCalendarFilter && !calendarCourseIds.has(item.course_id)) return false;
+    if (!sessionInView(item, viewMode, viewSelectionId)) return false;
     if (!normalizedCalendarSearch) return true;
     const course = courses.find((entry) => entry.id === item.course_id);
     const room = rooms.find((entry) => entry.id === item.room_id);
@@ -877,6 +937,21 @@ export default function TimetablePage() {
       typeof value === "string" && value.toLowerCase().includes(normalizedCalendarSearch)
     ));
   });
+  // KAN-81: the room or teacher picked in the "View by" selector.
+  const viewRoom = viewMode === "room" ? rooms.find((room) => String(room.id) === viewRoomId) : null;
+  const viewTeacher = viewMode === "teacher"
+    ? (teachers ?? []).find((teacher) => String(teacher.id) === viewTeacherId)
+    : null;
+  const viewSessions = sessions.filter((item) => sessionInView(item, viewMode, viewSelectionId));
+  const viewOptions = viewMode === "room"
+    ? matchingOptions(rooms, viewSearch, (room) => room.code)
+    : matchingOptions(teachers ?? [], viewSearch, (teacher) => teacher.name);
+  const viewLimits = teacherLimits?.teacherId === viewTeacherId ? teacherLimits : null;
+  const viewWorkload = teacherWorkload?.teacherId === viewTeacherId ? teacherWorkload : null;
+  const viewTarget = viewMode === "room"
+    ? viewRoom && `room ${viewRoom.code}`
+    : viewTeacher?.name;
+  const canExport = viewMode === "degree" ? Boolean(calendarDegreeId) : Boolean(viewTarget);
   const selectedCalendarDegree = degrees.find((degree) => String(degree.id) === calendarDegreeId);
   const selectedCalendarYear = calendarYears.find((year) => String(year.id) === calendarYearId);
   const selectedCalendarSemester = calendarSemesters.find(
@@ -1111,8 +1186,10 @@ export default function TimetablePage() {
               <span>{visibleSessions.length === 1 ? "scheduled class" : "scheduled classes"}</span>
             </div>
             <button type="button" className="btn btn-sm btn-outline-secondary"
-              disabled={!calendarDegreeId || exporting} onClick={exportCsv}
-              title={calendarDegreeId ? "Download the selected degree's timetable" : "Select a degree to export"}>
+              disabled={!canExport || exporting} onClick={exportCsv}
+              title={canExport
+                ? `Download the timetable of ${viewMode === "degree" ? "the selected degree" : viewTarget}`
+                : `Select a ${viewMode} to export`}>
               {exporting ? "Exporting…" : "Export CSV"}
             </button>
             {calendarView !== "listWeek" && <div className="calendar-legend" aria-label="Calendar key">
@@ -1122,7 +1199,35 @@ export default function TimetablePage() {
             </div>}
           </div>
         </div>
+        <div className="calendar-view-by" role="group" aria-label="View by">
+          <span className="form-label mb-0">View by</span>
+          <div className="btn-group btn-group-sm">
+            {VIEW_MODES.map(([mode, label]) => <button key={mode} type="button"
+              className={`btn ${viewMode === mode ? "btn-campus" : "btn-outline-secondary"}`}
+              aria-pressed={viewMode === mode} onClick={() => changeViewMode(mode)}>{label}</button>)}
+          </div>
+        </div>
         <div className="timetable-filters">
+          {viewMode !== "degree" && <>
+            <div className="timetable-search-field">
+              <label className="form-label" htmlFor="calendar-view-search">Find a {viewMode}</label>
+              <input id="calendar-view-search" className="form-control" type="search" autoComplete="off"
+                value={viewSearch} onChange={(event) => setViewSearch(event.target.value)}
+                placeholder={viewMode === "room" ? "Room code" : "Teacher name"} />
+            </div>
+            <div>
+              <label className="form-label" htmlFor="calendar-view-select">{viewMode === "room" ? "Room" : "Teacher"}</label>
+              <select id="calendar-view-select" className="form-select" value={viewSelectionId}
+                onChange={(event) => (viewMode === "room" ? setViewRoomId : setViewTeacherId)(event.target.value)}>
+                <option value="">{viewMode === "teacher" && !teachers && !teachersError
+                  ? "Loading teachers…" : `Select a ${viewMode}`}</option>
+                {viewOptions.map((item) => <option key={item.id} value={item.id}>
+                  {viewMode === "room" ? `${item.code} (${item.capacity} seats)` : item.name}
+                </option>)}
+              </select>
+            </div>
+          </>}
+          {viewMode === "degree" && <>
           <div>
             <label className="form-label" htmlFor="calendar-degree-filter">Filter by degree</label>
             <select id="calendar-degree-filter" className="form-select" value={calendarDegreeId}
@@ -1167,6 +1272,7 @@ export default function TimetablePage() {
               ))}
             </select>
           </div>
+          </>}
           <div className="timetable-search-field">
             <label className="form-label" htmlFor="calendar-search">Search classes</label>
             <input id="calendar-search" className="form-control" type="search"
@@ -1174,7 +1280,23 @@ export default function TimetablePage() {
               placeholder="Course, teacher, or room" autoComplete="off" />
           </div>
         </div>
-        {!scheduleError && sessions.length > 0 && visibleSessions.length === 0 && <div className="empty-calendar mb-3">
+        {teachersError && viewMode === "teacher" && <div className="alert alert-warning timetable-alert" role="status">
+          Could not load teachers: {teachersError}
+        </div>}
+        {viewRoom && <RoomSummary room={viewRoom} occupancy={roomOccupancy(viewSessions, slotConfig)} />}
+        {viewTeacher && <TeacherSummary teacher={viewTeacher} load={teacherLoad(viewSessions)}
+          workload={viewWorkload?.workload} workloadError={viewWorkload?.error}
+          limits={viewLimits?.limits} limitsError={viewLimits?.error} />}
+        {viewMode !== "degree" && !scheduleError && visibleSessions.length === 0 && <div className="empty-calendar mb-3">
+          <span className="empty-calendar-icon" aria-hidden="true">▦</span>
+          <span>{viewTarget
+            ? <><strong>{normalizedCalendarSearch ? "No classes match your search" : `No classes for ${viewTarget}`}</strong>
+              <small>{normalizedCalendarSearch ? "Try a different course, teacher, or room."
+                : viewMode === "room" ? "This room is free all week." : "This teacher has no classes this week."}</small></>
+            : <><strong>Choose a {viewMode}</strong>
+              <small>Select a {viewMode} above to see its week.</small></>}</span>
+        </div>}
+        {viewMode === "degree" && !scheduleError && sessions.length > 0 && visibleSessions.length === 0 && <div className="empty-calendar mb-3">
           <span className="empty-calendar-icon" aria-hidden="true">▦</span>
           <span><strong>{normalizedCalendarSearch ? "No classes match your search" : "No timetable for this selection"}</strong>
             <small>{normalizedCalendarSearch

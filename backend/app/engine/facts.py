@@ -109,6 +109,100 @@ def start_slots(slots, blocks):
             for offset in range(blocks)
         )
     ]
+
+
+def availability_slots(
+    entries: list[TeacherAvailability],
+    slots: dict[tuple[int, int], tuple[time, time]],
+) -> tuple[set[tuple[int, int, int]], set[tuple[int, int, int]]]:
+    """Map teacher availability ranges to the grid slots they overlap."""
+    unavailable: set[tuple[int, int, int]] = set()
+    preferred: set[tuple[int, int, int]] = set()
+
+    for entry in entries:
+        target = (
+            unavailable
+            if entry.availability_type == "unavailable"
+            else preferred
+        )
+        for (day, index), (start, end) in slots.items():
+            if (
+                day == entry.weekday
+                and _minute(entry.start_time) < _minute(end)
+                and _minute(entry.end_time) > _minute(start)
+            ):
+                target.add((entry.teacher_id, day, index))
+
+    return unavailable, preferred
+
+
+def workload_limits(
+    preferences: list[TeacherPreferences],
+    block_minutes: int,
+) -> dict[int, TeacherWorkload]:
+    """Convert optional hour limits into whole-slot upper bounds."""
+
+    def to_slots(hours: int | None) -> int | None:
+        if hours is None:
+            return None
+        return hours * 60 // block_minutes
+
+    return {
+        entry.teacher_id: TeacherWorkload(
+            max_daily_slots=to_slots(entry.max_hours_per_day),
+            max_hours_per_day=entry.max_hours_per_day,
+            max_consecutive_hours=entry.max_consecutive_hours,
+            max_teaching_days=entry.max_teaching_days,
+            max_consecutive_slots=to_slots(entry.max_consecutive_hours),
+            preferred_part_of_day=(
+                entry.preferred_part_of_day
+                if entry.preferred_part_of_day in ("morning", "afternoon")
+                else None
+            ),
+        )
+        for entry in preferences
+    }
+
+
+def workload_facts(
+    workloads: dict[int, TeacherWorkload],
+    slots: dict[tuple[int, int], tuple[time, time]],
+    external_teaching: set[tuple[int, int, int]],
+) -> list[str]:
+    """Build KAN-72 workload facts for the scheduling model."""
+    lines: list[str] = []
+
+    for teacher_id, workload in sorted(workloads.items()):
+        limits = (
+            ("max_daily_slots", workload.max_daily_slots),
+            ("max_teaching_days", workload.max_teaching_days),
+            ("max_consecutive_slots", workload.max_consecutive_slots),
+        )
+        for predicate, value in limits:
+            if value is not None:
+                lines.append(f"{predicate}({teacher_id},{value}).")
+
+        if workload.preferred_part_of_day is not None:
+            for (day, index), (start, _) in sorted(slots.items()):
+                part = "morning" if start < time(13, 0) else "afternoon"
+                if part == workload.preferred_part_of_day:
+                    lines.append(
+                        f"prefers_part_slot({teacher_id},{day},{index})."
+                    )
+
+    # External teaching is distinct from unavailable time.
+    for teacher_id, day, index in sorted(external_teaching):
+        if teacher_id in workloads:
+            lines.append(f"external_teaching({teacher_id},{day},{index}).")
+
+    # Consecutive slots must also be contiguous in actual clock time.
+    if any(w.max_consecutive_slots is not None for w in workloads.values()):
+        for (day, index), (_, end) in sorted(slots.items()):
+            following = slots.get((day, index + 1))
+            if following is not None and end == following[0]:
+                lines.append(f"next_slot({day},{index},{index + 1}).")
+
+    return lines
     
 
 def build_problem(

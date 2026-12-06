@@ -415,3 +415,57 @@ def test_interrupted_search_returns_best_found_model(monkeypatch):
     assert result.score == [0, 0, 180]
     assert result.timed_out is True
     assert result.optimality_proven is False
+
+
+def test_student_gaps_take_priority_over_edge_slots():
+    """KAN-41 at @2 must dominate KAN-56 at @1."""
+    facts = (
+        "room(1,100). "
+        "students(1,10). students(2,10). "
+        "group(1,1). group(2,1). buffer_slots(0). "
+        ":- not placed(1,1,1,0,1). "
+        ":- placed(2,1,R,D,S), S != 0, S != 3. "
+    )
+
+    courses = [(1, 1, 1), (2, 1, 1)]
+
+    problem = make_block_problem(
+        facts,
+        courses,
+        slots_per_day=5,
+    )
+
+    interior_problem = make_block_problem(
+        facts + " :- not placed(2,1,1,0,3).",
+        courses,
+        slots_per_day=5,
+    )
+
+    optimal = solve(problem)
+    interior = solve(interior_problem)
+
+    assert optimal is not None
+    assert interior is not None
+
+    assert optimal.scheduled_ids == {1, 2}
+    assert interior.scheduled_ids == {1, 2}
+
+    assert len(optimal.assignments) == 2
+    assert len(interior.assignments) == 2
+
+    assert optimal.same_day_sessions == 0
+    assert interior.same_day_sessions == 0
+
+    assert optimal.gaps == 0
+    assert optimal.edge_slots == 1
+
+    assert interior.gaps == 1
+    assert interior.edge_slots == 0
+
+    assert optimal.score < interior.score
+
+    assert optimal.optimality_proven
+    assert interior.optimality_proven
+
+    assert {a.slot for a in optimal.assignments} == {0, 1}
+    assert {a.slot for a in interior.assignments} == {1, 3}

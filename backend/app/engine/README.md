@@ -102,10 +102,21 @@ Priority levels in `model.lp` (a higher level always wins over a lower one):
 | @3 | Spread a course's sessions over different days | KAN-55 |
 | @2 | Use the slots teachers marked as preferred | KAN-57 |
 | @1 | Use the smallest room that fits the group | KAN-16 |
+| @1 | Avoid the first and last teaching blocks of each day | KAN-56 |
 
 Scheduled hours stay at the top, so no preference ever makes the partial
-solver drop a course. New soft constraints (compact days KAN-41, edge slots
-KAN-56, same room KAN-64) should fit into this ladder without going above @4.
+solver drop a course. Remaining soft constraints (compact days KAN-41, same room KAN-64)
+should fit into this ladder without going above @4.
+
+KAN-56 penalises each occupied first or last teaching block of a day
+at priority @1. Daily minimum and maximum slot indices identify the
+actual day boundaries without treating lunch breaks as additional edges.
+The constraint uses `occupies/4`, so every block of a multi-block session
+is considered. Edge slots remain available when needed.
+
+For the KAN-41 `edge_slots` quality metric, count distinct occupied
+(course, day, slot) tuples at the first or last slot of each day.
+A single-slot day counts only once per course.
 
 KAN-55 counts every extra session of a course on the same day, so a day with
 k sessions costs k-1:

@@ -143,6 +143,25 @@ pages. Every session (also from `POST` and `PUT`) includes `course_name`,
 `degree_name`, `room_code` (`null` without a room), and `teacher_names`, the
 course's teachers from `course_teacher`, sorted by name.
 
+For a director, every list only covers the degrees they manage (KAN-60). So
+`?room_id=` or `?teacher_id=` on its own returns that room's or teacher's
+sessions in all of those degrees: a shared room shows its real occupancy and a
+teacher their whole week (KAN-81). `GET /timetable/export/csv` accepts the same
+`?room_id=` and `?teacher_id=` as well as `?degree_id=` (at least one of the
+three is required), `?year_id=`, `?semester_id=` and `?search=` (the calendar's
+"Search classes" text: course, room or teacher name), so the file matches the
+calendar. It is named after the selection, e.g. `room-mt1.csv` or
+`teacher-ada-lovelace.csv`, and each row shows its own degree. Teachers keep the
+degree export of the published timetable; they may export by `?teacher_id=` only
+for themselves, and room exports are for directors (403 otherwise).
+
+`GET /teachers/{id}/workload` gives a teacher's whole week across every degree,
+as totals only: `weekly_minutes`, `teaching_days`, `busiest_day_minutes`,
+`sessions`, and `sessions_outside_scope` (classes in degrees the director does
+not manage, which their calendar does not show). The teacher view compares these
+with the workload limits (KAN-72). Directors can read any teacher's workload and
+teachers only their own (published timetable); students get 403.
+
 ## Authentication
 
 Users log in with Supabase Auth (email + password) in the frontend, which then

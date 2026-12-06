@@ -1,7 +1,8 @@
 """Clingo integration: strict solution first, whole-course partial fallback."""
+
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from time import monotonic
 from importlib import import_module
@@ -27,6 +28,52 @@ class Solution:
     assignments: list[Assignment]
     scheduled_ids: set[int]
     timed_out: bool = False
+    # KAN-41: quality metrics from the selected Clingo model.
+    score: list[int] = field(default_factory=list)
+    gaps: int = 0
+    same_day_sessions: int = 0
+    edge_slots: int = 0
+    room_changes: int = 0
+    optimality_proven: bool = False
+
+
+def _measure_quality(problem: Problem, solution: Solution) -> None:
+    """Count descriptive edge-slot and per-course weekly room-use patterns.
+
+    Edge slots count occupied group blocks at daily grid boundaries.
+    KAN-64 room_changes counts extra distinct rooms per course over the week,
+    matching extra_rooms/2 in model.lp (not room transitions per day).
+    """
+    group_by_course = {c.id: c.semester_id for c in problem.courses}
+
+    daily_slots: dict[int, list[int]] = {}
+    for day, slot in problem.slots:
+        daily_slots.setdefault(day, []).append(slot)
+
+    edges = {
+        (day, slot)
+        for day, slots in daily_slots.items()
+        for slot in (min(slots), max(slots))
+    }
+
+    occupied_edges: set[tuple[int, int, int]] = set()
+    course_rooms: dict[int, set[int]] = {}
+
+    for assignment in solution.assignments:
+        group = group_by_course[assignment.course_id]
+        course_rooms.setdefault(assignment.course_id, set()).add(assignment.room_id)
+
+        for day, slot in problem.covered_slots(
+            assignment.course_id,
+            assignment.day,
+            assignment.slot,
+            assignment.blocks,
+        ):
+            if (day, slot) in edges:
+                occupied_edges.add((group, day, slot))
+
+    solution.edge_slots = len(occupied_edges)
+    solution.room_changes = sum(len(rooms) - 1 for rooms in course_rooms.values())
 
 
 def _run_model(problem: Problem, mode: str, remaining: float) -> Solution | None:

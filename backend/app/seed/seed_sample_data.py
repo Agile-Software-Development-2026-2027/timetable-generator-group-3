@@ -158,8 +158,22 @@ def room_differences(session: Session, data: dict) -> list[dict]:
     return differences
 
 
+
+def validate_course_grid(session: Session, data: dict):
+    block_minutes = get_block_minutes(session)
+
+    for course in data["courses"]:
+        duration = course.get("session_duration_minutes", 60)
+        if duration % block_minutes != 0:
+            raise ValueError(
+                f"{course['name']}: session duration must be a "
+                f"multiple of the {block_minutes}-minute grid block"
+            )
+
+
 def load_dataset(session: Session, data: dict, *, reuse_existing_rooms: bool = False):
     """Insert or reuse one validated degree and its related records."""
+    validate_course_grid(session, data)
     degree = get_or_create(session, Degree, {"name": data["degree"]["name"]})
     slots = {}
     for year_data in data["years"]:

@@ -1,8 +1,8 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-
-const API = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
+import { Upload } from "lucide-react";
+import { apiRequest } from "../../../lib/api.js";
 const MAX_SIZE = 256 * 1024;
 
 // The API uses {file, database}; support older preview payloads as well.
@@ -87,14 +87,7 @@ export default function SeedImporter({ onImported }) {
   }
   async function send(endpoint) {
     const url = endpoint === "import" && reuseRooms ? "import?reuse_existing_rooms=true" : endpoint;
-    const response = await fetch(`${API}/seed/${url}`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(dataset),
-    });
-    const body = await response.json().catch(() => ({}));
-    if (!response.ok) throw new Error(body.detail || `Request failed (${response.status}).`);
-    return body;
+    return apiRequest(`/seed/${url}`, { method: "POST", body: JSON.stringify(dataset) });
   }
   async function verify() {
     setBusy(true); setError(""); setSuccess(""); setPreview(null);
@@ -118,15 +111,15 @@ export default function SeedImporter({ onImported }) {
     finally { setBusy(false); }
   }
   return <>
-    <button type="button" className="btn btn-seed-import" onClick={() => setOpen(true)}>
-      <span aria-hidden="true">⇧</span> Import JSON
+    <button type="button" className="btn btn-campus btn-seed-import" onClick={() => setOpen(true)}>
+      <Upload size={15} aria-hidden="true" /> Import JSON
     </button>
     {open && <div className="delete-modal-backdrop" role="presentation" onMouseDown={(event) => {
       if (event.target === event.currentTarget) close();
     }}>
       <section className="degree-form-modal seed-import-modal" role="dialog" aria-modal="true" aria-labelledby="seed-title">
         <div className="degree-form-modal-header">
-          <div><p className="eyebrow mb-1">ACADEMIC DATA</p><h2 id="seed-title" className="h4 mb-0">Manual Data Loader</h2></div>
+          <div><p className="eyebrow mb-1">Academic data</p><h2 id="seed-title" className="h4 mb-0">Manual Data Loader</h2></div>
           <button type="button" className="degree-modal-close" aria-label="Close importer" disabled={busy} onClick={close}>×</button>
         </div>
         <p className="text-secondary small">Import a degree, its courses, teachers, and rooms from a validated JSON file.</p>

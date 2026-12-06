@@ -6,8 +6,15 @@ from pydantic import BaseModel, Field, field_validator
 from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session, joinedload
 
+from app.auth import (
+    CurrentUser,
+    get_current_user,
+    require_degree_access,
+    require_role,
+)
 from app.database import get_session
 from app.models import Course, Degree, Year, Semester, ScheduleSession
+from app.slot_config import get_block_minutes
 
 router = APIRouter(prefix="/courses", tags=["courses"])
 Database = Annotated[Session, Depends(get_session)]
@@ -23,9 +30,15 @@ class CourseInput(BaseModel):
     year_id: int
     semester_id: int
     weekly_hours: int = Field(gt=0)
+    # KAN-78: the longest a session may last. The weekly hours are split into
+    # the fewest sessions that don't exceed it (5 h with 180 min is 3 h + 2 h).
+    session_duration_minutes: int = Field(
+        default=60, gt=0, strict=True
+    )
     enrolled_students: int = Field(gt=0)
     requires_lab: bool = False
     requires_projector: bool = False
+    requires_computers: bool = False
 
     @field_validator("name", mode="before")
     @classmethod
@@ -57,9 +70,12 @@ class CourseView(BaseModel):
     semester_id: int
     semester: int
     weekly_hours: int
+    session_duration_minutes: int
+    sessions_per_week: int
     enrolled_students: int
     requires_lab: bool
     requires_projector: bool
+    requires_computers: bool
 
 
 def load_course(course_id: int, session: Session) -> Course:
@@ -92,11 +108,29 @@ def course_view(course: Course) -> CourseView:
         semester_id=course.semester.id,
         semester=course.semester.number,
         weekly_hours=course.weekly_hours,
+        session_duration_minutes=course.session_duration_minutes,
+        # KAN-78: the session length is a maximum; the last sessions may be shorter.
+        sessions_per_week=-(-(course.weekly_hours * 60) // course.session_duration_minutes),
         enrolled_students=course.enrolled_students,
         requires_lab=course.requires_lab,
         requires_projector=course.requires_projector,
+        requires_computers=course.requires_computers,
     )
 
+
+def validate_duration_against_grid(
+    data: CourseInput, session: Session
+) -> None:
+    block_minutes = get_block_minutes(session)
+
+    if data.session_duration_minutes % block_minutes != 0:
+        raise HTTPException(
+            status_code=422,
+            detail=(
+                f"Session duration must be a multiple of "
+                f"the current {block_minutes}-minute grid block."
+            ),
+        )
 
 def validate_academic_structure(
     data: CourseInput, session: Session
@@ -140,11 +174,11 @@ def ensure_unique_name(
 @router.get("", response_model=list[CourseView])
 def list_courses(
     session: Database,
+    user: Annotated[CurrentUser, Depends(get_current_user)],
     degree_id: int | None = None,
     year_id: int | None = None,
     semester_id: int | None = None,
 ) -> list[CourseView]:
-
     query = (
         select(Course)
         .join(Course.semester)
@@ -158,6 +192,10 @@ def list_courses(
         .order_by(Course.name)
     )
 
+    if user.role == "director":
+        query = query.where(Course.degree_id.in_(user.degree_ids))
+        if degree_id is not None:
+            require_degree_access(degree_id, user)
     if degree_id is not None:
         query = query.where(Course.degree_id == degree_id)
 
@@ -171,9 +209,14 @@ def list_courses(
 
 
 @router.post("", response_model=CourseView, status_code=201)
-def create_course(data: CourseInput, session: Database) -> CourseView:
-
+def create_course(
+    data: CourseInput,
+    session: Database,
+    user: Annotated[CurrentUser, Depends(require_role("director"))],
+) -> CourseView:
+    require_degree_access(data.degree_id, user)
     validate_academic_structure(data, session)
+    validate_duration_against_grid(data, session)
 
     ensure_unique_name(data.name, data.semester_id, session)
 
@@ -186,21 +229,28 @@ def create_course(data: CourseInput, session: Database) -> CourseView:
 
 
 @router.get("/{course_id}", response_model=CourseView)
-def get_course(course_id: int, session: Database) -> CourseView:
-
-    return course_view(load_course(course_id, session))
-
+def get_course(
+    course_id: int,
+    session: Database,
+    user: Annotated[CurrentUser, Depends(get_current_user)],
+) -> CourseView:
+    course = load_course(course_id, session)
+    require_degree_access(course.degree_id, user)
+    return course_view(course)
 
 @router.put("/{course_id}", response_model=CourseView)
 def update_course(
     course_id: int,
     data: CourseInput,
     session: Database,
+    user: Annotated[CurrentUser, Depends(require_role("director"))],
 ) -> CourseView:
-
     course = load_course(course_id, session)
+    require_degree_access(course.degree_id, user)
+    require_degree_access(data.degree_id, user)
 
     validate_academic_structure(data, session)
+    validate_duration_against_grid(data, session)
 
     ensure_unique_name(
         data.name,
@@ -221,10 +271,11 @@ def update_course(
 def delete_course(
     course_id: int,
     session: Database,
+    user: Annotated[CurrentUser, Depends(require_role("director"))],
     force: bool = False,
 ) -> None:
-
     course = load_course(course_id, session)
+    require_degree_access(course.degree_id, user)
 
     scheduled = session.scalar(
         select(func.count(ScheduleSession.id)).where(

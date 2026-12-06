@@ -15,6 +15,7 @@ invalid_room(C,R) :- students(C,N), room(R,Capacity), N > Capacity.
 invalid_room(C,R) :- requires_lab(C), room(R,_), not is_lab(R).
 invalid_room(C,R) :- requires_computers(C), room(R,_), not has_computers(R).
 invalid_room(C,R) :- requires_projector(C), room(R,_), not has_projector(R).
+invalid_room(C,R) :- requires_computers(C), room(R,_), not has_computers(R).
 eligible(C,R) :- course(C,_), room(R,_), not invalid_room(C,R).
 
 % Exactly one assignment for each meeting of every scheduled course.
@@ -93,3 +94,5 @@ different(C,I1,C,I2) :-
 
 #show assign/5.
 #show scheduled/1.
+#show student_gap/3.
+#show same_day/3.

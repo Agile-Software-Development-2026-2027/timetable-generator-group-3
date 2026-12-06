@@ -1,13 +1,13 @@
 """JSON seed preview and import endpoints for trusted local development only."""
 import json
 
-from fastapi import APIRouter, HTTPException, Request
+from fastapi import APIRouter, Depends, HTTPException, Request
 from sqlalchemy import inspect
 from sqlalchemy.exc import IntegrityError
 
 from app.database import SessionLocal, engine
-from app.seed.seed_sample_data import REQUIRED_TABLES, load_dataset, room_differences, validate
-
+from app.auth import require_role
+from app.seed.seed_sample_data import REQUIRED_TABLES, load_dataset, room_differences, validate, validate_course_grid
 router = APIRouter(prefix="/seed", tags=["sample data"])
 MAX_JSON_BYTES = 256 * 1024
 
@@ -39,17 +39,27 @@ def summary(data):
     }
 
 
-@router.post("/validate")
+@router.post(
+    "/validate",
+    dependencies=[Depends(require_role("director"))],
+)
 async def preview(request: Request):
     data = await parse_dataset(request)
     with SessionLocal() as session:
+        try:
+            validate_course_grid(session, data)
+        except ValueError as exc:
+            raise HTTPException(422, str(exc)) from exc
         differences = room_differences(session, data)
     return {"valid": True, "summary": summary(data),
             "room_conflicts": differences,
             "note": "Database room differences require explicit confirmation; existing room records are never overwritten."}
 
 
-@router.post("/import")
+@router.post(
+    "/import",
+    dependencies=[Depends(require_role("director"))],
+)
 async def import_dataset(request: Request, reuse_existing_rooms: bool = False):
     data = await parse_dataset(request)
     missing = REQUIRED_TABLES - set(inspect(engine).get_table_names())
@@ -57,6 +67,14 @@ async def import_dataset(request: Request, reuse_existing_rooms: bool = False):
         raise HTTPException(503, f"Missing database tables: {sorted(missing)}")
     try:
         with SessionLocal() as session, session.begin():
+            try:
+                validate_course_grid(session, data)
+            except ValueError as exc:
+                raise HTTPException(
+                    status_code=422,
+                    detail=str(exc),
+                ) from exc
+
             conflicts = room_differences(session, data)
             if conflicts and not reuse_existing_rooms:
                 raise ValueError("Existing rooms have different properties; validate and explicitly confirm reuse")
@@ -69,7 +87,10 @@ async def import_dataset(request: Request, reuse_existing_rooms: bool = False):
 
 
 # Read-only catalogue for the Data Loader.
-@router.get("/records")
+@router.get(
+    "/records",
+    dependencies=[Depends(require_role("director"))],
+)
 def list_imported_records(degree_id: int | None = None):
     from sqlalchemy import select
     from sqlalchemy.orm import selectinload
@@ -91,6 +112,7 @@ def list_imported_records(degree_id: int | None = None):
             "year_id": c.year_id, "semester_id": c.semester_id,
             "weekly_hours": c.weekly_hours, "enrolled_students": c.enrolled_students,
             "requires_lab": c.requires_lab,
+            "requires_computers": c.requires_computers,
             "teachers": [{"id": t.id, "name": t.name, "identifier": t.identifier} for t in c.teachers],
         } for c in courses]
 

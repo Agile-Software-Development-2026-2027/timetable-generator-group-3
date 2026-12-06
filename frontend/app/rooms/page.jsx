@@ -1,11 +1,13 @@
 "use client";
 
+import { Pencil, Trash2 } from "lucide-react";
+
 import { useEffect, useState } from "react";
+import { SkeletonRows } from "../components/loading.jsx";
 import { AppNav } from "../components/app-shell.jsx";
 import { emptyRoomForm, featureFlags, roomFeatures, roomFormErrors, roomFormFromRoom, roomPayload, roomsPath } from "./room-form.mjs";
 import { defaultSort, nextSort, pageNumbers, pageSizes, paginate, searchRooms, sortRooms } from "./room-table.mjs";
-
-const API = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
+import { apiRequest as request } from "../../lib/api.js";
 const noFilters = { has_projector: false, has_computers: false, is_lab: false };
 const sortIndicators = { asc: "▲", desc: "▼" };
 
@@ -43,21 +45,6 @@ export default function RoomsPage() {
     const timeout = window.setTimeout(() => setNotification(null), 5000);
     return () => window.clearTimeout(timeout);
   }, [notification]);
-
-  async function request(path, options) {
-    const response = await fetch(`${API}${path}`, {
-      ...options,
-      headers: { "Content-Type": "application/json", ...options?.headers },
-    });
-    if (!response.ok) {
-      const body = await response.json();
-      const detail = Array.isArray(body.detail)
-        ? body.detail.map((issue) => issue.msg).join(" ")
-        : body.detail;
-      throw new Error(detail || "Request failed.");
-    }
-    return response.status === 204 ? null : response.json();
-  }
 
   async function refresh(activeFilters = filters) {
     try {
@@ -174,9 +161,8 @@ export default function RoomsPage() {
     <AppNav current="/rooms" />
     <main className="container degrees-main py-4">
       <header className="degrees-heading mb-3">
-        <p className="eyebrow mb-2">ACADEMIC PLANNING</p>
         <div className="page-title-row">
-          <h1 className="display-5 fw-semibold mb-1">Rooms</h1>
+          <h1 className="display-5 fw-medium mb-1">Rooms</h1>
         </div>
         <p className="text-secondary mb-0">Manage the spaces available for scheduling classes.</p>
       </header>
@@ -240,15 +226,15 @@ export default function RoomsPage() {
                       <td className="text-end room-number">{room.scheduled_sessions}</td>
                       <td>
                         <div className="room-actions">
-                          <button type="button" className="btn btn-edit" aria-label={`Edit ${room.code}`} onClick={() => openEditForm(room)}><ActionIcon name="edit" /><span>Edit</span></button>
-                          <button type="button" className="btn btn-delete" aria-label={`Delete ${room.code}`} onClick={() => setDeleteTarget(room)}><ActionIcon name="delete" /><span>Delete</span></button>
+                          <button type="button" className="btn btn-edit" title="Edit" aria-label={`Edit ${room.code}`} onClick={() => openEditForm(room)}><Pencil size={14} aria-hidden="true" /></button>
+                          <button type="button" className="btn btn-delete" title="Delete" aria-label={`Delete ${room.code}`} onClick={() => setDeleteTarget(room)}><Trash2 size={14} aria-hidden="true" /></button>
                         </div>
                       </td>
                     </tr>
                   ))}
-                  {!table.total && <tr>
+                  {loadState === "loading" && <SkeletonRows columns={5} label="Loading rooms…" />}
+                  {!table.total && loadState !== "loading" && <tr>
                     <td colSpan="5" className="room-table-message">
-                      {loadState === "loading" && <p className="text-secondary mb-0">Loading rooms…</p>}
                       {loadState === "error" && <><p className="fw-semibold mb-1">Rooms could not be loaded</p><p className="text-secondary small mb-0">Check that the API is running, then refresh the page.</p></>}
                       {loadState === "ready" && (filtering
                         ? <><p className="fw-semibold mb-1">No rooms match your search</p><p className="text-secondary small mb-0">Clear the search or a filter to see more rooms.</p></>
@@ -291,7 +277,7 @@ export default function RoomsPage() {
         <section className="degree-form-modal">
           <div className="degree-form-modal-header">
             <div>
-              <p className="eyebrow mb-1">{editingId ? "UPDATE ROOM" : "NEW SPACE"}</p>
+              <p className="eyebrow mb-1">{editingId ? "Update room" : "New space"}</p>
               <h2 id="room-form-title" className="h4 mb-0">{editingId ? "Edit room" : "Create a room"}</h2>
             </div>
             <button type="button" className="degree-modal-close" aria-label="Close form" onClick={closeForm}>×</button>
@@ -333,7 +319,7 @@ export default function RoomsPage() {
       {deleteTarget && <div className="delete-modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="delete-room-title">
         <div className="delete-modal">
           <div className="delete-modal-header">
-              <p className="eyebrow mb-1">CONFIRM ACTION</p>
+              <p className="eyebrow mb-1">Confirm action</p>
               <h3 id="delete-room-title" className="h5 mb-0">Delete room?</h3>
           </div>
           <p className="delete-modal-text">This will permanently remove <strong>{deleteTarget.code}</strong> from the available rooms.</p>

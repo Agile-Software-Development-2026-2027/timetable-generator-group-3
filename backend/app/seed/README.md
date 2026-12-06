@@ -43,6 +43,10 @@ Include:
 
 Run `--file` for that dataset or `--all` for every dataset; no Python changes are needed for a new JSON dataset.
 
+A course may set `"requires_computers": true` so it is only scheduled in rooms
+with `has_computers` (KAN-65). The field is optional; without it a new course
+does not require computers, and an existing course keeps its value.
+
 ## Validation and safety
 
 The loader checks dataset fields, links courses to their academic structure and teachers, reuses matching records, and rejects conflicting existing records.

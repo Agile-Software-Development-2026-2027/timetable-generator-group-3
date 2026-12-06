@@ -7,8 +7,30 @@ from datetime import time
 from sqlalchemy import select
 from sqlalchemy.orm import Session, selectinload
 
-from app.models import Course, Room, ScheduleSession, SlotConfig
+from app.models import (
+    Course,
+    Room,
+    ScheduleSession,
+    SlotConfig,
+    TeacherAvailability,
+    TeacherPreferences,
+)
 from app.slot_config import _build_grid, WEEKDAY_NAMES
+
+
+DEFAULT_SESSION_MINUTES = 60
+
+
+@dataclass(frozen=True)
+class TeacherWorkload:
+    """Optional teacher workload limits expressed in grid slots."""
+
+    max_daily_slots: int | None = None
+    max_teaching_days: int | None = None
+    max_consecutive_slots: int | None = None
+    preferred_part_of_day: str | None = None
+    max_hours_per_day: int | None = None
+    max_consecutive_hours: int | None = None
 
 
 @dataclass
@@ -18,9 +40,58 @@ class Problem:
     slots: dict[tuple[int, int], tuple[time, time]]
     facts: str
     group_capacity: dict[int, int]
+    buffer_slots: int = 0
     busy_rooms: set[tuple[int, int, int]] = field(default_factory=set)
     busy_teachers: set[tuple[int, int, int]] = field(default_factory=set)
     busy_groups: set[tuple[int, int, int]] = field(default_factory=set)
+    # KAN-57: (teacher_id, day, slot) from teacher availability ranges.
+    unavailable_teachers: set[tuple[int, int, int]] = field(default_factory=set)
+    preferred_slots: set[tuple[int, int, int]] = field(default_factory=set)
+    # KAN-52: grid blocks per session and sessions per week, by course id.
+    # A course missing from these maps uses one block per session and
+    # weekly_hours sessions (the behaviour before multi-block sessions).
+    session_blocks: dict[int, int] = field(default_factory=dict)
+    sessions_per_week: dict[int, int] = field(default_factory=dict)
+    # KAN-78: blocks of each session, by course id, when a course mixes session
+    # lengths (e.g. [3, 2]). Takes precedence over the two maps above.
+    session_parts: dict[int, list[int]] = field(default_factory=dict)
+    # KAN-72: workload limits and existing teaching commitments.
+    block_minutes: int = DEFAULT_SESSION_MINUTES
+    teacher_workloads: dict[int, TeacherWorkload] = field(default_factory=dict)
+    external_teaching: set[tuple[int, int, int]] = field(default_factory=set)
+
+    existing_sessions: list[ScheduleSession] = field(default_factory=list)
+
+    def session_lengths(self, course) -> list[int]:
+        """Blocks of every weekly session of a course, longest first."""
+        parts = self.session_parts.get(course.id)
+        if parts:
+            return parts
+        sessions = self.sessions_per_week.get(course.id, course.weekly_hours)
+        return [self.session_blocks.get(course.id, 1)] * sessions
+
+    def blocks_of(self, course_id: int) -> int:
+        """Blocks of the longest session of a course."""
+        parts = self.session_parts.get(course_id)
+        return max(parts) if parts else self.session_blocks.get(course_id, 1)
+
+    def sessions_of(self, course) -> int:
+        return len(self.session_lengths(course))
+
+    def required_blocks(self, course) -> int:
+        """Grid blocks a course occupies in one week."""
+        return sum(self.session_lengths(course))
+
+    def covered_slots(
+        self, course_id: int, day: int, start: int, blocks: int | None = None
+    ) -> list[tuple[int, int]]:
+        """Every (day, slot) of a session that starts at (day, start).
+
+        `blocks` is the length of that session; it defaults to the longest
+        session of the course.
+        """
+        length = blocks or self.blocks_of(course_id)
+        return [(day, start + offset) for offset in range(length)]
 
 
 def _minute(t: time) -> int:
@@ -44,7 +115,7 @@ def build_problem(session: Session, degree_id: int, semester_id: int | None) -> 
         # Same defaults as KAN-14, 
         config = SlotConfig(id=1, working_days="[0,1,2,3,4]",
                             start_time=time(9, 0), end_time=time(18, 0),
-                            block_minutes=60)
+                            block_minutes=30)
         # Use in-memory defaults without inserting configuration during generation.
     grid = _build_grid(config)
     slots: dict[tuple[int, int], tuple[time, time]] = {}
@@ -58,7 +129,13 @@ def build_problem(session: Session, degree_id: int, semester_id: int | None) -> 
     # KAN-53: minimum 15-minute travel buffer, rounded up to whole slots.
     buffer_slots = (15 + config.block_minutes - 1) // config.block_minutes
     lines: list[str] = [f"buffer_slots({buffer_slots})."]
+    session_parts: dict[int, list[int]] = {}
+    lengths_in_use: set[int] = set()
     for c in courses:
+        # KAN-52/KAN-78: part(C,B,N) — N weekly sessions of B consecutive blocks.
+        parts = session_lengths(c, config.block_minutes)
+        session_parts[c.id] = parts
+        lengths_in_use.update(parts)
         lines.extend((
             f"course({c.id},{c.weekly_hours}).",
             f"students({c.id},{c.enrolled_students}).",
@@ -88,10 +165,17 @@ def build_problem(session: Session, degree_id: int, semester_id: int | None) -> 
             lines.append(f"has_computers({r.id}).")
         if r.has_projector:
             lines.append(f"has_projector({r.id}).")
+        if r.has_computers:
+            lines.append(f"has_computers({r.id}).")
     for day, index in slots:
         lines.append(f"slot({day},{index}).")
+    # fits(B,D,S): a session of B blocks can start at (D,S) without running past
+    # the end of the day or across a gap in the grid (e.g. the lunch break).
+    for blocks in sorted(lengths_in_use):
+        lines.extend(f"fits({blocks},{day},{index})." for day, index in start_slots(slots, blocks))
 
-    # Exclude ALL sessions for courses in this scope: they will be replaced.
+    # Generation replaces selected courses. Manual editing preserves
+    # every existing session except the session being updated.
     selected_ids = {c.id for c in courses}
     external = session.scalars(
         select(ScheduleSession)
@@ -101,9 +185,18 @@ def build_problem(session: Session, degree_id: int, semester_id: int | None) -> 
     busy_rooms: set[tuple[int, int, int]] = set()
     busy_teachers: set[tuple[int, int, int]] = set()
     busy_groups: set[tuple[int, int, int]] = set()
+    external_teaching: set[tuple[int, int, int]] = set()
+    existing_sessions: list[ScheduleSession] = []
     for existing in external:
-        if existing.course_id in selected_ids:
+        if manual_edit:
+            if existing.id == exclude_session_id:
+                continue
+        elif existing.course_id in selected_ids:
             continue
+
+        if manual_edit:
+            existing_sessions.append(existing)
+
         for (day, index), (start, end) in slots.items():
             if existing.weekday != day:
                 continue
@@ -115,11 +208,39 @@ def build_problem(session: Session, degree_id: int, semester_id: int | None) -> 
             for teacher in existing.course.teachers:
                 busy.add(f"busy_teacher({teacher.id},{day},{index}).")
                 busy_teachers.add((teacher.id, day, index))
+                external_teaching.add((teacher.id, day, index))
             busy.add(f"busy_group({existing.course.semester_id},{day},{index}).")
             busy_groups.add((existing.course.semester_id, day, index))
+    # KAN-57: unavailable ranges reuse the busy_teacher hard constraint;
+    # preferred ranges feed the prefers_slot soft constraint in model.lp.
+    teacher_ids = {teacher.id for c in courses for teacher in c.teachers}
+    entries = list(session.scalars(
+        select(TeacherAvailability).where(TeacherAvailability.teacher_id.in_(teacher_ids))
+    )) if teacher_ids else []
+    preferences = list(session.scalars(
+        select(TeacherPreferences).where(
+            TeacherPreferences.teacher_id.in_(teacher_ids)
+        )
+    )) if teacher_ids else []
+
+    workloads = workload_limits(preferences, config.block_minutes)
+
+    unavailable, preferred = availability_slots(entries, slots)
+    for teacher_id, day, index in unavailable:
+        busy.add(f"busy_teacher({teacher_id},{day},{index}).")
+    busy_teachers |= unavailable
     lines.extend(sorted(busy))
+    lines.extend(sorted(f"prefers_slot({t},{d},{s})." for t, d, s in preferred))
+    lines.extend(workload_facts(workloads, slots, external_teaching))
     group_capacity = {c.semester_id: len(slots) for c in courses}
     return Problem(
         courses, rooms, slots, "\n".join(lines), group_capacity,
         busy_rooms=busy_rooms, busy_teachers=busy_teachers, busy_groups=busy_groups,
+        buffer_slots=buffer_slots,
+        session_parts=session_parts,
+        unavailable_teachers=unavailable, preferred_slots=preferred,
+        block_minutes=config.block_minutes,
+        teacher_workloads=workloads,
+        external_teaching=external_teaching,
+        existing_sessions=existing_sessions,
     )

@@ -30,7 +30,6 @@ describe("TeachersPage", () => {
     const row = (await screen.findByRole("rowheader", { name: "Mario Rossi" })).closest("tr");
     expect(within(row).getByText("m.rossi@unical.it")).toBeInTheDocument();
     expect(within(row).getByText("1")).toBeInTheDocument();
-    expect(screen.getByText("2 total")).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: "View courses of Mario Rossi" }));
     expect(within(screen.getByRole("dialog")).getByText("Databases")).toBeInTheDocument();

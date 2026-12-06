@@ -24,9 +24,6 @@ def _one_block_sessions(facts):
 
 
 def make_problem(facts, ids_hours, slots, rooms=(1,)):
-    from types import SimpleNamespace
-    import re
-
     courses = []
     meeting_facts = []
 

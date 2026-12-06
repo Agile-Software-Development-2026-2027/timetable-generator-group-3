@@ -100,8 +100,15 @@ def test_unscheduled_reason_identifies_teacher_and_grid_constraints():
         meetings=[SimpleNamespace(duration_minutes=120)],
     )
     problem = Problem(
-        courses=[course], rooms=[room], slots={(0, 0): (time(9), time(10))},
-        facts="", group_capacity={1: 1}, busy_teachers={(teacher.id, 0, 0)},
+        courses=[course],
+        rooms=[room],
+        slots={
+            (0, 0): (time(9), time(10)),
+            (0, 1): (time(10), time(11)),
+        },
+        facts="",
+        group_capacity={1: 2},
+        busy_teachers={(teacher.id, 0, 0), (teacher.id, 0, 1)},
     )
     assert unscheduled_course_reason(problem, course, None) == (
         "Teacher availability: Carlo Adornetto has no free slots."
@@ -110,6 +117,8 @@ def test_unscheduled_reason_identifies_teacher_and_grid_constraints():
     course.teachers = []
     course.weekly_hours = 2
     problem.busy_teachers.clear()
+    problem.slots = {(0, 0): (time(9), time(10))}
+    problem.group_capacity = {1: 1}
     assert unscheduled_course_reason(problem, course, None) == (
         "Grid capacity: Grid has 1 slot; this semester needs 2 weekly hours."
     )

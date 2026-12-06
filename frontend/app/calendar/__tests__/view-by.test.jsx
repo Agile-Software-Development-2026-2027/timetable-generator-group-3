@@ -41,16 +41,24 @@ const sessions = [
   session(3, 12, "Networks", 2, "LAB-A", [2], 0, "09:00:00", "10:00:00"),
 ];
 
+// The full workload counts Ada's classes in every degree, including one in a
+// degree this director does not manage (so it is not in `sessions`).
+const fullWorkload = () => reply({ teacher_id: 1, weekly_minutes: 300, teaching_days: 3,
+  busiest_day_minutes: 180, sessions: 3, sessions_outside_scope: 1 });
+const api = { workload: fullWorkload };
+const failure = (status, detail) => Promise.resolve({ ok: false, status, json: () => Promise.resolve({ detail }) });
 const reply = (data) => Promise.resolve({
   ok: true, status: 200, json: () => Promise.resolve(data), blob: () => Promise.resolve(new window.Blob(["csv"])),
   headers: { get: () => 'attachment; filename="room-mt1.csv"' },
 });
 
 beforeEach(() => {
+  api.workload = fullWorkload;
   global.fetch = vi.fn((url) => {
     if (url.includes("/timetable/export/csv")) return reply(null);
     if (url.includes("/timetable/sessions")) return reply(sessions);
     if (url.endsWith("/teachers/1/preferences")) return reply({ max_teaching_days: 1, max_hours_per_day: 4 });
+    if (url.endsWith("/teachers/1/workload")) return api.workload();
     if (url.endsWith("/teachers")) return reply(teachers);
     if (url.endsWith("/degrees/7")) return reply({ id: 7, name: "Computer Science", years: [] });
     if (url.endsWith("/degrees")) return reply(degrees);
@@ -141,21 +149,48 @@ it("shows an empty state for a room with no sessions", async () => {
   expect(shown()).toBe("");
 });
 
-it("shows a teacher's week against their workload limits", async () => {
+it("shows a teacher's full week against their workload limits", async () => {
   await renderCalendar();
 
   viewBy("Teacher");
   await choose("Teacher", "Ada Lovelace");
 
+  // The calendar shows the classes in this director's degrees...
   expect(shown()).toContain("Databases");
   expect(shown()).toContain("Algebra");
+  // ...but the totals are the teacher's whole week (KAN-72 limits apply to it).
   const summary = screen.getByRole("region", { name: "Teacher Ada Lovelace" });
-  expect(summary).toHaveTextContent("3 h per week");
-  // The limits (KAN-72) arrive after the sessions.
-  await waitFor(() => expect(summary).toHaveTextContent("Teaching days2 days / max 1 day"));
-  expect(summary).toHaveTextContent("Busiest day2 h / max 4 h");
+  await waitFor(() => expect(summary).toHaveTextContent("5 h per week"));
+  await waitFor(() => expect(summary).toHaveTextContent("Teaching days3 days / max 1 day"));
+  expect(summary).toHaveTextContent("Busiest day3 h / max 4 h");
   expect(summary).toHaveTextContent("Over the limit");
+  expect(within(summary).getByRole("note"))
+    .toHaveTextContent("Includes 1 class in degrees you don't manage, not shown on the calendar.");
   expect(calendar.props.editable).toBe(false);
+});
+
+it("says the totals are partial when the full workload cannot be loaded", async () => {
+  api.workload = () => failure(503, "Service unavailable");
+  await renderCalendar();
+
+  viewBy("Teacher");
+  await choose("Teacher", "Ada Lovelace");
+
+  const summary = screen.getByRole("region", { name: "Teacher Ada Lovelace" });
+  await waitFor(() => expect(within(summary).getByRole("note")).toHaveTextContent(
+    "Only classes in your degrees are counted: the full workload could not be loaded (Service unavailable)."));
+  // Databases Mon 9-11 + Algebra Tue 10-11 on the calendar.
+  expect(summary).toHaveTextContent("3 h per week");
+});
+
+it("exports the degree view with its year filter and class search", async () => {
+  await renderCalendar();
+
+  fireEvent.change(screen.getByLabelText("Search classes"), { target: { value: " data " } });
+  fireEvent.click(screen.getByRole("button", { name: "Export CSV" }));
+
+  await waitFor(() => expect(global.fetch).toHaveBeenCalledWith(
+    expect.stringMatching(/\/timetable\/export\/csv\?degree_id=7&search=data$/), expect.any(Object)));
 });
 
 it("exports the room that is on screen", async () => {

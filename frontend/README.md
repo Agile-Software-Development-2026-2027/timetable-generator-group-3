@@ -94,8 +94,11 @@ whole week across every degree you manage. The room view shows the room's
 capacity, whether it has computers and how many grid slots it uses (for example
 "18 of 40 slots used"; the lunch break is not counted). The teacher view shows
 their weekly hours, teaching days and busiest day next to their workload limits
-(KAN-72). Selecting a class still opens its details, but sessions can only be
-moved or edited in the degree view. Export CSV downloads whatever is on screen.
+(KAN-72). These totals cover the teacher's whole week, including classes in
+degrees you don't manage (the header says how many; those classes are not shown
+on the calendar). Selecting a class still opens its details, but sessions can
+only be moved or edited in the degree view. Export CSV downloads exactly what is
+on screen, including the year filter and the "Search classes" text.
 
 A class's color can be customized individually from its details panel; these
 preferences are stored in the current browser and do not change the shared

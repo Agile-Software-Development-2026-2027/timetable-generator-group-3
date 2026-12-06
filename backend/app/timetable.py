@@ -106,6 +106,15 @@ def visible_session_model(user: CurrentUser, version: str | None):
     )
 
 
+def linked_teacher_id(session: Session, user: CurrentUser) -> int:
+    """The teacher record of a teacher account (KAN-69); 403 when it has none."""
+    account = session.get(AppUser, user.id)
+    teacher_id = account.teacher_id if account is not None else None
+    if teacher_id is None:
+        raise HTTPException(403, "This account is not linked to a teacher.")
+    return teacher_id
+
+
 def session_filters(
     session: Session,
     user: CurrentUser,
@@ -141,10 +150,7 @@ def session_filters(
         filters.append(Course.semester_id == semester_id)
     if user.role == "teacher" and own_sessions_only:
         # KAN-70: a teacher only ever sees the sessions of their own courses.
-        account = session.get(AppUser, user.id)
-        own_teacher_id = account.teacher_id if account is not None else None
-        if own_teacher_id is None:
-            raise HTTPException(403, "This account is not linked to a teacher.")
+        own_teacher_id = linked_teacher_id(session, user)
         if teacher_id is not None and teacher_id != own_teacher_id:
             raise HTTPException(403, "Teachers can only see their own sessions.")
         teacher_id = own_teacher_id

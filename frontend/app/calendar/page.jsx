@@ -113,6 +113,7 @@ export default function TimetablePage() {
   const [teachers, setTeachers] = useState(null);
   const [teachersError, setTeachersError] = useState("");
   const [teacherLimits, setTeacherLimits] = useState(null);
+  const [teacherWorkload, setTeacherWorkload] = useState(null);
   const calendarRef = useRef(null);
   const calendarScopeInitializedRef = useRef(false);
   const calendarDegreeStructureRef = useRef(null);
@@ -727,6 +728,18 @@ export default function TimetablePage() {
     return () => { active = false; };
   }, [viewMode, viewTeacherId]);
 
+  // The calendar only shows the director's degrees (KAN-60); the limits apply to
+  // the teacher's whole week, so the totals come from the full workload. It is
+  // fetched again whenever the sessions on screen are refreshed.
+  useEffect(() => {
+    if (viewMode !== "teacher" || !viewTeacherId) return undefined;
+    let active = true;
+    request(`/teachers/${encodeURIComponent(viewTeacherId)}/workload`)
+      .then((workload) => { if (active) setTeacherWorkload({ teacherId: viewTeacherId, workload, error: "" }); })
+      .catch((error) => { if (active) setTeacherWorkload({ teacherId: viewTeacherId, workload: null, error: error.message }); });
+    return () => { active = false; };
+  }, [viewMode, viewTeacherId, sessions]);
+
   function changeViewMode(mode) {
     setViewMode(mode);
     setViewSearch("");
@@ -739,9 +752,10 @@ export default function TimetablePage() {
     setExporting(true);
     setExportError("");
     try {
-      if (viewMode === "room") await downloadTimetableCsv(null, null, { roomId: viewRoomId });
-      else if (viewMode === "teacher") await downloadTimetableCsv(null, null, { teacherId: viewTeacherId });
-      else await downloadTimetableCsv(calendarDegreeId, calendarSemesterId);
+      const search = calendarSearch;
+      if (viewMode === "room") await downloadTimetableCsv(null, null, { roomId: viewRoomId, search });
+      else if (viewMode === "teacher") await downloadTimetableCsv(null, null, { teacherId: viewTeacherId, search });
+      else await downloadTimetableCsv(calendarDegreeId, calendarSemesterId, { yearId: calendarYearId, search });
     } catch (error) {
       setExportError(error.message);
     } finally {
@@ -933,6 +947,7 @@ export default function TimetablePage() {
     ? matchingOptions(rooms, viewSearch, (room) => room.code)
     : matchingOptions(teachers ?? [], viewSearch, (teacher) => teacher.name);
   const viewLimits = teacherLimits?.teacherId === viewTeacherId ? teacherLimits : null;
+  const viewWorkload = teacherWorkload?.teacherId === viewTeacherId ? teacherWorkload : null;
   const viewTarget = viewMode === "room"
     ? viewRoom && `room ${viewRoom.code}`
     : viewTeacher?.name;
@@ -1270,6 +1285,7 @@ export default function TimetablePage() {
         </div>}
         {viewRoom && <RoomSummary room={viewRoom} occupancy={roomOccupancy(viewSessions, slotConfig)} />}
         {viewTeacher && <TeacherSummary teacher={viewTeacher} load={teacherLoad(viewSessions)}
+          workload={viewWorkload?.workload} workloadError={viewWorkload?.error}
           limits={viewLimits?.limits} limitsError={viewLimits?.error} />}
         {viewMode !== "degree" && !scheduleError && visibleSessions.length === 0 && <div className="empty-calendar mb-3">
           <span className="empty-calendar-icon" aria-hidden="true">▦</span>

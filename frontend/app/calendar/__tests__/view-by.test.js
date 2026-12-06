@@ -76,4 +76,14 @@ describe("timetableCsvPath", () => {
     expect(timetableCsvPath(null, null, { teacherId: 5 })).toBe("/timetable/export/csv?teacher_id=5");
     expect(timetableCsvPath(7)).toBe("/timetable/export/csv?degree_id=7");
   });
+
+  it("passes the calendar's year filter and search so the file matches the screen", () => {
+    expect(timetableCsvPath(7, "", { yearId: 101, search: " algebra " }))
+      .toBe("/timetable/export/csv?degree_id=7&year_id=101&search=algebra");
+    // A semester already names its year; a blank search is left out.
+    expect(timetableCsvPath(7, 1002, { yearId: 101, search: "  " }))
+      .toBe("/timetable/export/csv?degree_id=7&semester_id=1002");
+    expect(timetableCsvPath(null, null, { roomId: 1, search: "ada" }))
+      .toBe("/timetable/export/csv?room_id=1&search=ada");
+  });
 });

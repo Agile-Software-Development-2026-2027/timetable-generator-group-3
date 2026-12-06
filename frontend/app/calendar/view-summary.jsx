@@ -31,17 +31,41 @@ function LimitFigure({ label, value, limit, unit }) {
   </div>;
 }
 
-export function TeacherSummary({ teacher, load, limits, limitsError }) {
+// The limits (KAN-72) apply to the teacher's whole week, so the figures use the
+// full workload from GET /teachers/{id}/workload. Until it arrives, or if it
+// fails, they use the classes on the calendar and say they are partial.
+function scopeNote(workload, workloadError) {
+  if (workload) {
+    const outside = workload.sessions_outside_scope;
+    return outside > 0
+      ? `Includes ${outside} ${outside === 1 ? "class" : "classes"} in degrees you don't manage, not shown on the calendar.`
+      : "";
+  }
+  return workloadError
+    ? `Only classes in your degrees are counted: the full workload could not be loaded (${workloadError}).`
+    : "Counting the teacher's classes in every degree…";
+}
+
+export function TeacherSummary({ teacher, load, workload, workloadError, limits, limitsError }) {
   const days = (count) => `${count} ${count === 1 ? "day" : "days"}`;
+  const figures = workload
+    ? {
+      weeklyHours: workload.weekly_minutes / 60,
+      teachingDays: workload.teaching_days,
+      busiestDayHours: workload.busiest_day_minutes / 60,
+    }
+    : load;
+  const note = scopeNote(workload, workloadError);
   return <section className="calendar-view-summary" aria-label={`Teacher ${teacher.name}`}>
     <div className="calendar-view-summary-title">
       <h3>{teacher.name}</h3>
-      <span className="calendar-view-chip">{formatHours(load.weeklyHours)} per week</span>
+      <span className="calendar-view-chip">{formatHours(figures.weeklyHours)} per week</span>
     </div>
     <div className="calendar-view-figures">
-      <LimitFigure label="Teaching days" value={load.teachingDays} limit={limits?.max_teaching_days} unit={days} />
-      <LimitFigure label="Busiest day" value={load.busiestDayHours} limit={limits?.max_hours_per_day} unit={formatHours} />
+      <LimitFigure label="Teaching days" value={figures.teachingDays} limit={limits?.max_teaching_days} unit={days} />
+      <LimitFigure label="Busiest day" value={figures.busiestDayHours} limit={limits?.max_hours_per_day} unit={formatHours} />
     </div>
+    {note && <p className="calendar-view-note" role="note">{note}</p>}
     {limitsError
       ? <p className="calendar-view-note">Workload limits could not be loaded: {limitsError}</p>
       : limits && limits.max_teaching_days == null && limits.max_hours_per_day == null

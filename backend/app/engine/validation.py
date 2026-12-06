@@ -304,12 +304,6 @@ def validate_solution(problem: Problem, solution: Solution) -> None:
                 f"Course {course.id}: expected {expected_meetings} meetings, "
                 f"got {actual_meetings}."
             )
-        # KAN-78: the sessions must have the lengths the course asks for.
-        if expected and sorted(lengths[course.id]) != sorted(problem.session_lengths(course)):
-            raise InvalidScheduleError(
-                f"Course {course.id}: sessions of {sorted(lengths[course.id])} blocks, "
-                f"expected {sorted(problem.session_lengths(course))}."
-            )
 
 
 

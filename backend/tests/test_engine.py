@@ -76,6 +76,59 @@ def make_problem(facts, ids_hours, slots, rooms=(1,)):
         facts=facts,
         group_capacity={1: slots},
     )
+
+
+def make_block_problem(facts, meetings, slots_per_day, rooms=(1,)):
+    courses = []
+    meeting_facts = []
+    session_parts = {}
+    course_facts = []
+    slot_facts = []
+
+    for course_id, meeting_count, duration_blocks in meetings:
+        durations = [duration_blocks * 60] * meeting_count
+        course_meetings = [
+            SimpleNamespace(duration_minutes=duration)
+            for duration in durations
+        ]
+
+        weekly_hours = meeting_count * duration_blocks
+
+        courses.append(
+            SimpleNamespace(
+                id=course_id,
+                semester_id=1,
+                weekly_hours=weekly_hours,
+                meetings=course_meetings,
+            )
+        )
+
+        session_parts[course_id] = [duration_blocks] * meeting_count
+        course_facts.append(f"course({course_id},{weekly_hours}).")
+
+        for index in range(1, meeting_count + 1):
+            meeting_facts.append(
+                f"meeting({course_id},{index},{duration_blocks})."
+            )
+
+    for slot in range(slots_per_day):
+        slot_facts.append(f"slot(0,{slot}).")
+
+    all_facts = "\n".join(
+        [facts, *course_facts, *meeting_facts, *slot_facts]
+    )
+
+    return Problem(
+        courses=courses,
+        rooms=list(rooms),
+        slots={
+            (0, slot): (None, None)
+            for slot in range(slots_per_day)
+        },
+        facts=all_facts,
+        group_capacity={1: slots_per_day},
+        session_parts=session_parts,
+    )
     
 
 def test_model_schedules_exact_blocks_and_eligible_rooms():

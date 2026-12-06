@@ -9,7 +9,7 @@ from types import SimpleNamespace
 
 from app.engine.facts import Problem
 from app.engine.reasons import unscheduled_course_reason
-from app.models import Course, CourseMeeting, Degree, Room, Semester, Year
+from app.models import AppUser, Course, CourseMeeting, Degree, Room, Semester, Year
 
 
 # ---------------------------------------------------------------------------

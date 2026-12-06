@@ -157,12 +157,13 @@ def test_clear_removes_only_selected_degree_and_allows_regenerate(client, sessio
     session.flush()
     other = Course(name="Other course", degree_id=other_degree.id,
                    year_id=other_year.id, semester_id=other_sem.id,
-                   weekly_hours=2, enrolled_students=20
+                   weekly_hours=2, enrolled_students=20,
                                       meetings=[CourseMeeting(duration_minutes=120)])
-    session.add_all([other, Room(code="MT1", capacity=110)])
+    room = Room(code="MT1", capacity=110)
+    session.add_all([other, room])
     session.flush()
-    session.add(ScheduleSession(course_id=other.id, weekday=0,
-                                start_time=time(9), end_time=time(11)))
+    session.add(ScheduleSession(course_id=other.id, room_id=room.id,
+                                weekday=0, start_time=time(9), end_time=time(11)))
     session.commit()
 
     generated = client.post("/timetable/generate", json={"degree_id": course.degree_id})

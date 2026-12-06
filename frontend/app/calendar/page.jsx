@@ -1300,6 +1300,38 @@ export default function TimetablePage() {
                 style={{ width: `${generationProgress}%` }} />
             </div>
           </div>}
+          {generationResult.optimisation && generationResult.status !== "infeasible" && (
+            <section className="border rounded-3 p-3 my-3" aria-labelledby="generation-quality-heading">
+              <h3 id="generation-quality-heading" className="h6 mb-1">Quality</h3>
+              <p className="small text-muted mb-3">
+                Optimisation metrics for the generated sessions.
+              </p>
+              <dl className="row g-2 mb-3">
+                {[
+                  ["Student gap slots", generationResult.optimisation.gaps],
+                  ["Edge slots", generationResult.optimisation.edge_slots],
+                  ["Same-day sessions", generationResult.optimisation.same_day_sessions],
+                  ["Room changes", generationResult.optimisation.room_changes],
+                ].map(([label, value]) => (
+                  <div key={label} className="col-6">
+                    <div className="border rounded-3 p-2 h-100">
+                      <dt className="small text-muted fw-normal">{label}</dt>
+                      <dd className="fs-4 fw-semibold mb-0">{value}</dd>
+                    </div>
+                  </div>
+                ))}
+              </dl>
+              <div className="small">
+                <strong>Clingo optimisation score</strong>
+                <div>
+                  <code>{JSON.stringify(generationResult.optimisation.score)}</code>
+                </div>
+                <p className="text-muted mb-0">
+                  Lower lexicographic cost is better for comparable models.
+                </p>
+              </div>
+            </section>
+          )}
           {generationResult.unscheduled.length > 0
             ? <div className="generation-unscheduled">
               <div className="generation-unscheduled-heading">

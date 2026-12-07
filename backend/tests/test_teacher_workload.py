@@ -86,7 +86,7 @@ def teaching_blocks(problem, solution):
             assignment.course_id,
             assignment.day,
             assignment.slot,
-            assignment.blocks,
+            assignment.duration_blocks,
         )
     }
 

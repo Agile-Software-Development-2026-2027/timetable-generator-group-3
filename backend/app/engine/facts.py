@@ -99,17 +99,20 @@ def _minute(t: time) -> int:
 
 
 def start_slots(slots, blocks):
-    available = set(slots)
-
     return [
         (day, index)
-        for day, index in sorted(available)
+        for day, index in sorted(slots)
         if all(
-            (day, index + offset) in available
+            (day, index + offset) in slots
+            and (
+                offset == 0
+                or slots[(day, index + offset - 1)][1]
+                == slots[(day, index + offset)][0]
+            )
             for offset in range(blocks)
         )
     ]
-
+    
 
 def availability_slots(
     entries: list[TeacherAvailability],

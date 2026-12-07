@@ -313,6 +313,7 @@ def validate_solution(problem: Problem, solution: Solution) -> None:
                 f"Course {course.id}: expected {expected_meetings} meetings, "
                 f"got {actual_meetings}."
             )
+    _check_teacher_workloads(problem, occupied_teachers)
 
 
 

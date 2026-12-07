@@ -7,16 +7,17 @@ import pytest
 from app.engine.engine import solve
 from app.engine.facts import Problem, availability_slots, build_problem
 from app.engine.reasons import unscheduled_course_reason
-from app.models import Room, SlotConfig, Teacher, TeacherAvailability
+from app.models import CourseMeeting, Room, SlotConfig, Teacher, TeacherAvailability
 
 
 @pytest.fixture()
 def setup(session, course):
-    """One 1-hour course taught by one teacher, a 3-slot Monday grid, one room."""
+    """One 2-hour course taught by one teacher, a 4-slot Monday grid, one room."""
     session.add(SlotConfig(id=1, working_days="[0]", start_time=time(9),
-                           end_time=time(12), block_minutes=60))
+                           end_time=time(13), block_minutes=60))
     teacher = Teacher(name="Mario Rossi", identifier="STAFF-1", courses=[course])
-    course.weekly_hours = 1
+    course.weekly_hours = 2 
+    course.meetings = [CourseMeeting(duration_minutes=120)]
     session.add_all([teacher, Room(code="MT1", capacity=100)])
     session.commit()
     return teacher, course
@@ -55,7 +56,7 @@ def test_unavailable_slots_become_busy_teacher_facts_and_are_never_used(session,
 
 def test_with_free_choice_a_preferred_slot_is_chosen(session, setup):
     teacher, course = setup
-    session.add(entry(teacher, 10, 11, "preferred"))
+    session.add(entry(teacher, 10, 12, "preferred"))
     session.commit()
 
     problem = build_problem(session, course.degree_id, None)

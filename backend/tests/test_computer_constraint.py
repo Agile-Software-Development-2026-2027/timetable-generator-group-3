@@ -12,7 +12,7 @@ from app.engine.facts import Problem, build_problem
 from app.engine.preflight import check_preflight
 from app.engine.reasons import unscheduled_course_reason
 from app.engine.validation import InvalidScheduleError, validate_solution
-from app.models import Course, Degree, Room, ScheduleSession, Semester, Year
+from app.models import Course, CourseMeeting, Degree, Room, ScheduleSession, Semester, Year
 from app.seed.seed_sample_data import load_dataset, validate
 from tests.conftest import manage_degrees
 
@@ -30,8 +30,33 @@ def degree(session, legacy_director_client):
 
 def add_course(session, degree, **fields):
     year = degree.years[0]
-    values = {"name": "Programming Lab", "weekly_hours": 1, "enrolled_students": 30, **fields}
-    course = Course(degree_id=degree.id, year_id=year.id, semester_id=year.semesters[0].id, **values)
+    weekly_hours = fields.pop("weekly_hours", 2)
+
+    meeting_durations = {
+        2: [120],
+        3: [180],
+        4: [120, 120],
+        5: [120, 180],
+        6: [180, 180],
+    }
+
+    values = {
+        "name": "Programming Lab",
+        "enrolled_students": 30,
+        **fields,
+    }
+
+    course = Course(
+        degree_id=degree.id,
+        year_id=year.id,
+        semester_id=year.semesters[0].id,
+        weekly_hours=weekly_hours,
+        meetings=[
+            CourseMeeting(duration_minutes=duration)
+            for duration in meeting_durations[weekly_hours]
+        ],
+        **values,
+    )
     session.add(course)
     session.commit()
     return course
@@ -74,7 +99,7 @@ def test_course_requiring_computers_only_lands_in_rooms_with_computers(
 
     assert body["status"] == "ok", body
     used = rooms_used(session, course)
-    assert len(used) == 4
+    assert len(used) == 2
     assert set(used) <= {"PC1", "PC2"}
 
 
@@ -133,26 +158,47 @@ def test_solver_never_places_the_course_without_computers(session, degree):
 
 def namespace_problem(**course_fields):
     course = SimpleNamespace(
-        id=1, name="Programming Lab", semester_id=1, weekly_hours=1, enrolled_students=20,
-        requires_lab=False, requires_projector=False, requires_computers=False, teachers=[],
+        id=1,
+        name="Programming Lab",
+        semester_id=1,
+        weekly_hours=2,
+        meetings=[SimpleNamespace(duration_minutes=120)],
+        enrolled_students=20,
+        requires_lab=False,
+        requires_projector=False,
+        requires_computers=False,
+        teachers=[],
     )
     for field, value in course_fields.items():
         setattr(course, field, value)
+
     rooms = [
-        SimpleNamespace(id=1, code="PLAIN", capacity=50, is_lab=False, has_projector=True, has_computers=False),
-        SimpleNamespace(id=2, code="PC1", capacity=50, is_lab=False, has_projector=False, has_computers=True),
+        SimpleNamespace(
+            id=1, code="PLAIN", capacity=50, is_lab=False,
+            has_projector=True, has_computers=False,
+        ),
+        SimpleNamespace(
+            id=2, code="PC1", capacity=50, is_lab=False,
+            has_projector=False, has_computers=True,
+        ),
     ]
-    return Problem(courses=[course], rooms=rooms, slots={(0, 0): (time(9), time(10))}, facts="",
-                   group_capacity={1: 1})
+
+    return Problem(
+        courses=[course],
+        rooms=rooms,
+        slots={(0, 0): (time(9), time(10)), (0, 1): (time(10), time(11))},
+        facts="",
+        group_capacity={1: 2},
+    )
 
 
 def test_validation_rejects_a_room_without_computers():
     problem = namespace_problem(requires_computers=True)
 
     with pytest.raises(InvalidScheduleError, match="requires computers"):
-        validate_solution(problem, Solution([Assignment(1, 1, 0, 0)], {1}))
+        validate_solution(problem, Solution([Assignment(1, 1, 1, 0, 0, 2)], {1}))
 
-    validate_solution(problem, Solution([Assignment(1, 2, 0, 0)], {1}))
+    validate_solution(problem, Solution([Assignment(1, 1, 2, 0, 0, 2)], {1}))
 
 
 def test_reason_mentions_computers_before_other_equipment():
@@ -233,7 +279,7 @@ def dataset(**course_fields):
         "years": [{"number": 1, "semesters": [1]}],
         "rooms": [],
         "teachers": [{"name": "Ada Lovelace", "identifier": "T001"}],
-        "courses": [{"name": "Programming Lab", "year": 1, "semester": 1, "weekly_hours": 2,
+        "courses": [{"name": "Programming Lab", "year": 1, "semester": 1, "weekly_hours": 2, "meetings": [120],
                      "enrolled_students": 20, "requires_lab": False, "teacher_ids": ["T001"],
                      **course_fields}],
     }

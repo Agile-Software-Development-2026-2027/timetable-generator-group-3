@@ -92,6 +92,22 @@ different(C,I1,C,I2) :-
    buffer_slots(B),
    S1-E2 <= B.
 
+
+% Soft preference: reward meetings placed entirely within preferred slots.
+meeting_preferred(C,I) :-
+    assign(C,I,_,D,S),
+    meeting(C,I,L),
+    teaches(Teacher,C),
+    L = #count {
+        T : T = S..S+L-1,
+            prefers_slot(Teacher,D,T)
+    }.
+
+:~ assign(C,I,_,D,S),
+   meeting(C,I,L),
+   not meeting_preferred(C,I).
+   [1@1,C,I]
+
 #show assign/5.
 #show scheduled/1.
 #show student_gap/3.

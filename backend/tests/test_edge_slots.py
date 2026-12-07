@@ -12,7 +12,7 @@ def occupied_slots(solution):
     return {
         (a.day, a.slot + offset)
         for a in solution.assignments
-        for offset in range(a.blocks or 1)
+        for offset in range(a.duration_blocks or 1)
     }
 
 

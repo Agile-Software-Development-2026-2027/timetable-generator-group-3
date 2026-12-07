@@ -4,7 +4,7 @@ from types import SimpleNamespace
 import pytest
 
 from app.models import SlotConfig
-from app.seed.seed_sample_data import validate, validate_course_grid
+from app.seed.seed_sample_data import validate
 
 
 @pytest.fixture

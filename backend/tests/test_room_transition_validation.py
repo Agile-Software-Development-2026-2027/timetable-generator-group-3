@@ -19,6 +19,7 @@ def make_course(course_id, semester_id=1, weekly_hours=1):
         requires_lab=False,
         requires_projector=False, requires_computers=False,
         teachers=[],
+        meetings=[SimpleNamespace(duration_minutes=120)],
     )
 
 
@@ -130,7 +131,7 @@ def test_validation_does_not_apply_buffer_between_different_days():
 def test_reason_identifies_room_transition_as_the_blocking_constraint():
     first = make_course(1)
     second = make_course(2)
-    target = make_course(3)
+    target = make_course(3, weekly_hours=2)
     rooms = [make_room(1), make_room(2)]
     problem = make_problem([first, second, target], rooms, day_count=1)
     solution = Solution(

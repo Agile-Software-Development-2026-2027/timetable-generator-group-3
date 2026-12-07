@@ -445,6 +445,7 @@ def unscheduled_course_reason(
             if assignment.room_id == room.id
             for offset in range(assignment.duration_blocks)
         )
+        room_busy[room.id] = busy_slots
         free_slots = slots - busy_slots
         room_free_slots.update(free_slots)
         room_free_counts.append((room, len(free_slots)))

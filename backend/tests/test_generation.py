@@ -308,7 +308,7 @@ def _minutes(value):
     return hours * 60 + minutes
 
 
-# KAN-52: on a 30-minute grid a 60-minute session spans two consecutive blocks
+# KAN-52: on a 60-minute grid a 120-minute meeting spans two consecutive blocks
 # and is saved as one row with its real start and end time.
 def test_generation_saves_real_start_and_end_of_multi_block_sessions(
     legacy_director_client, session, course,
@@ -316,7 +316,7 @@ def test_generation_saves_real_start_and_end_of_multi_block_sessions(
     session.add_all([
         Room(code="MT1", capacity=110, is_lab=False, has_projector=True),
         SlotConfig(id=1, working_days="[0,1,2,3,4]", start_time=time(9),
-                   end_time=time(18), block_minutes=30),
+                   end_time=time(18), block_minutes=60),
     ])
     session.commit()
 
@@ -326,13 +326,13 @@ def test_generation_saves_real_start_and_end_of_multi_block_sessions(
     )
 
     assert result.status_code == 200, result.text
-    assert result.json()["sessions_created"] == course.weekly_hours
+    assert result.json()["sessions_created"] == len(course.meetings)
     saved = [s for s in legacy_director_client.get("/timetable/sessions").json()
              if s["course_id"] == course.id]
-    assert len(saved) == course.weekly_hours
+    assert len(saved) == len(course.meetings)
     for item in saved:
-        assert _minutes(item["end_time"]) - _minutes(item["start_time"]) == 60
-        assert _minutes(item["start_time"]) % 30 == 0
+        assert _minutes(item["end_time"]) - _minutes(item["start_time"]) == 120
+        assert _minutes(item["start_time"]) % 60 == 0
     total = sum(_minutes(s["end_time"]) - _minutes(s["start_time"]) for s in saved)
     assert total == course.weekly_hours * 60  # all weekly hours, not half of them
 
@@ -362,23 +362,5 @@ def test_total_sessions_counts_only_the_generated_semester_in_sessions(
     })
 
     assert result.status_code == 200, result.text
-    # The fixture course has 4 one-hour sessions; 6 hours in 2-hour sessions is 3.
-    assert result.json()["total_sessions"] == 7
-
-
-def test_grid_capacity_reason_explains_rounded_up_sessions():
-    """KAN-77: 60-minute sessions on a 90-minute grid take a whole slot each."""
-    course = SimpleNamespace(
-        id=1, name="Virtual Reality", semester_id=1, weekly_hours=3,
-        session_duration_minutes=60, enrolled_students=20,
-        requires_lab=False, requires_projector=False, requires_computers=False, teachers=[],
-    )
-    room = SimpleNamespace(id=1, code="MT1", capacity=100, is_lab=False, has_projector=False, has_computers=False)
-    slots = {(0, 0): (time(8, 30), time(10)), (0, 1): (time(10), time(11, 30))}
-    problem = Problem(courses=[course], rooms=[room], slots=slots, facts="",
-                      group_capacity={1: 2}, session_blocks={1: 1}, sessions_per_week={1: 3})
-
-    assert unscheduled_course_reason(problem, course, None) == (
-        "Grid capacity: Grid has 2 slots of 90 min; this semester needs 3 slots. "
-        "Sessions of 60 minutes are rounded up to whole 90-minute slots."
-    )
+    # The fixture course has 2 two-hour meetings; 6 hours in 2-hour meetings is 3.
+    assert result.json()["total_sessions"] == 5

@@ -415,31 +415,6 @@ def unscheduled_course_reason(
     courses_by_id = {item.id: item for item in problem.courses}
     needed_blocks = problem.required_blocks(course)
 
-    def teacher_busy_slots(teacher) -> set[Slot]:
-        busy_slots = {
-            (day, slot)
-            for teacher_id, day, slot in problem.busy_teachers
-            if teacher_id == teacher.id
-        }
-        busy_slots.update(
-            (assignment.day, assignment.slot + offset)
-            for assignment in assignments
-            if assignment.course_id != course.id
-            and teacher in courses_by_id[assignment.course_id].teachers
-            for offset in range(assignment.duration_blocks)
-        )
-        free_count = len(slots - busy_slots)
-        if free_count < course.weekly_hours:
-            if free_count == 0:
-                return _reason(
-                    "Teacher availability",
-                    f"{teacher.name} has no free slots.",
-                )
-            return _reason(
-                "Teacher availability",
-                f"{teacher.name} has {free_count} free slots; course needs "
-                f"{_need_text(problem, course)}.",
-            )
 
     group_busy_slots = externally_busy_group_slots | {
         (assignment.day, assignment.slot + offset)

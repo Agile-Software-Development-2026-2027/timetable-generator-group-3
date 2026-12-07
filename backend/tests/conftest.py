@@ -181,11 +181,13 @@ def manage_degrees(session, api, *degree_ids):
 
 
 @pytest.fixture()
-def legacy_director_client(client, session, make_token):
+def legacy_director_client(client, session, make_token, course):
     """Authenticate existing timetable tests as a director."""
     user = AppUser(id=uuid.uuid4(), role="director")
+    user.degrees = [session.get(Degree, course.degree_id)]
     session.add(user)
     session.commit()
     client.headers["Authorization"] = f"Bearer {make_token(user.id)}"
     client.user_id = user.id
     return client
+    

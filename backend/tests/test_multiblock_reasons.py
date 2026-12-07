@@ -75,7 +75,10 @@ def test_room_transition_is_explained_for_multi_block_sessions():
         slots=6, rooms=2, buffer_slots=1,
         busy_rooms={(1, 0, 2), (1, 0, 3)},
     )
-    solution = Solution([Assignment(2, 1, 0, 0), Assignment(3, 2, 0, 4)], {2, 3})
+    solution = Solution([
+        Assignment(2, 1, 1, 0, 0, 2),
+        Assignment(3, 1, 2, 0, 4, 2),
+    ], {2, 3})
 
     assert unscheduled_course_reason(problem, target, solution) == (
         "Room transition: no slot leaves 15 minutes to change rooms."

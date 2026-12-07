@@ -133,7 +133,11 @@ def test_reason_identifies_room_transition_as_the_blocking_constraint():
     second = make_course(2)
     target = make_course(3, weekly_hours=2)
     rooms = [make_room(1), make_room(2)]
-    problem = make_problem([first, second, target], rooms, day_count=1)
+    rooms[0].is_lab = True
+    target.requires_lab = True
+    problem = make_problem(
+        [first, second, target], rooms, slot_count=6, day_count=1
+    )
     solution = Solution(
         assignments=[
             Assignment(1, 1, 1, 0, 0, 2),

@@ -76,7 +76,7 @@ def test_reason_when_unavailability_blocks_every_slot(session, setup):
 
     assert solution is None or course.id not in solution.scheduled_ids
     assert unscheduled_course_reason(problem, course, solution) == (
-        "Teacher availability: Mario Rossi has no available slot for Databases."
+        "Combined availability: No common free slots for Databases across its teacher, room, and semester."
     )
 
 

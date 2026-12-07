@@ -252,14 +252,15 @@ def validate_solution(problem: Problem, solution: Solution) -> None:
                 raise InvalidScheduleError(
                     f"Meeting of course {course.id} extends beyond available slots."
                 )
-                if offset > 0:
-                    previous_slot = problem.slots[(assignment.day, slot_index - 1)]
-                    current_slot = problem.slots[(assignment.day, slot_index)]
-                
-                    if previous_slot[1] != current_slot[0]:
-                        raise InvalidScheduleError(
-                            f"Meeting of course {course.id} crosses a gap in the grid."
-                        )
+            
+            if offset > 0:
+                previous_slot = problem.slots[(assignment.day, slot_index - 1)]
+                current_slot = problem.slots[(assignment.day, slot_index)]
+            
+                if previous_slot[1] != current_slot[0]:
+                    raise InvalidScheduleError(
+                        f"Meeting of course {course.id} crosses a gap in the grid."
+                    )
 
             course_slot = (course.id, assignment.day, slot_index)
             room_slot = (room.id, assignment.day, slot_index)

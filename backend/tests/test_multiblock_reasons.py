@@ -55,7 +55,7 @@ def test_other_sessions_block_every_slot_they_cover():
     target = make_course(1, blocks=3)
     other = make_course(2, blocks=2)
     problem = make_problem([(target, 1, 3), (other, 1, 2)], slots=5)
-    solution = Solution([Assignment(2, 1, 0, 1)], {2})
+    solution = Solution([Assignment(2, 1, 1, 0, 1, 2)], {2})
 
     assert unscheduled_course_reason(problem, target, solution) == (
         "Session length: Not enough free periods of 3 consecutive slots for "

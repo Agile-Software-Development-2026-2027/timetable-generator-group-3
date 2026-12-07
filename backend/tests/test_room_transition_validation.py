@@ -141,7 +141,7 @@ def test_reason_identifies_room_transition_as_the_blocking_constraint():
     solution = Solution(
         assignments=[
             Assignment(1, 1, 1, 0, 0, 2),
-            Assignment(2, 1, 2, 0, 2, 2),
+            Assignment(2, 1, 2, 0, 4, 2),
         ],
         scheduled_ids={1, 2},
     )

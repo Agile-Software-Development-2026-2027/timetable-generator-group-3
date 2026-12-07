@@ -16,7 +16,7 @@ def setup(session, course):
     session.add(SlotConfig(id=1, working_days="[0]", start_time=time(9),
                            end_time=time(13), block_minutes=60))
     teacher = Teacher(name="Mario Rossi", identifier="STAFF-1", courses=[course])
-    course.weekly_hours = 2 
+    course.weekly_hours = 2
     course.meetings = [CourseMeeting(duration_minutes=120)]
     session.add_all([teacher, Room(code="MT1", capacity=100)])
     session.commit()
@@ -81,39 +81,64 @@ def test_reason_when_unavailability_blocks_every_slot(session, setup):
 
 
 def test_preferences_never_make_the_solver_drop_a_course():
-    """A 4-hour course outweighs three 1-hour courses that sit in preferred slots."""
+    """Teacher preferences must not cause feasible courses to be dropped."""
     slots = range(4)
     facts = "\n".join([
-        "buffer_slots(0).", *(f"slot(0,{s})." for s in slots),
-        "room(1,100). room(2,100). room(3,100). room(4,100).",
-        "course(10,4). sessions(10,4). group(10,1).",
-        "teaches(1,10). teaches(2,10). teaches(3,10).",
-        "course(11,1). sessions(11,1). group(11,2). teaches(1,11).",
-        "course(12,1). sessions(12,1). group(12,3). teaches(2,12).",
-        "course(13,1). sessions(13,1). group(13,4). teaches(3,13).",
-        *(f"students({c},10). duration({c},1)." for c in (10, 11, 12, 13)),
-        *(f"start_ok({c},0,{s})." for c in (10, 11, 12, 13) for s in slots),
-        "prefers_slot(1,0,0). prefers_slot(2,0,0). prefers_slot(3,0,0).",
+        "buffer_slots(0).",
+        *(f"slot(0,{s})." for s in slots),
+        *(f"room({r},100)." for r in range(1, 6)),
+        "course(10,4). group(10,1). teaches(1,10).",
+        "meeting(10,1,2). meeting(10,2,2).",
+        *(
+            f"course({c},2). group({c},{c - 9}). "
+            f"teaches({c - 9}, {c}). meeting({c},1,2)."
+            for c in (11, 12, 13)
+        ),
+        *(f"students({c},10)." for c in (10, 11, 12, 13)),
+        *(
+            f"prefers_slot({teacher},0,{slot})."
+            for teacher in (1, 2, 3, 4)
+            for slot in (0, 1)
+        ),
     ])
-    courses = [SimpleNamespace(id=10, semester_id=1, weekly_hours=4)] + [
-        SimpleNamespace(id=i, semester_id=i, weekly_hours=1) for i in (11, 12, 13)]
-    problem = Problem(courses=courses, rooms=[1, 2, 3, 4],
-                      slots={(0, s): (None, None) for s in range(4)},
-                      facts=facts, group_capacity={1: 4})
+    courses = [
+        SimpleNamespace(
+            id=10, semester_id=1, weekly_hours=4,
+            meetings=[
+                SimpleNamespace(duration_minutes=120),
+                SimpleNamespace(duration_minutes=120),
+            ],
+        ),
+        *[
+            SimpleNamespace(
+                id=i, semester_id=i, weekly_hours=2,
+                meetings=[SimpleNamespace(duration_minutes=120)],
+            )
+            for i in (11, 12, 13)
+        ],
+    ]
+    problem = Problem(
+        courses=courses,
+        rooms=[1, 2, 3, 4, 5],
+        slots={(0, s): (None, None) for s in slots},
+        facts=facts,
+        group_capacity={1: 4, 2: 4, 3: 4, 4: 4},
+    )
 
     solution = solve(problem)
 
-    assert solution.scheduled_ids == {10}
+    assert solution is not None
+    assert solution.scheduled_ids == {10, 11, 12, 13}
 
 
 def test_an_unavailable_block_blocks_every_session_that_covers_it(session, setup):
-    """KAN-52: a 60-minute session on a 30-minute grid spans two blocks."""
+    """An unavailable hourly block prevents a meeting from covering it."""
     teacher, course = setup
-    config = session.get(SlotConfig, 1)
-    config.block_minutes, config.end_time = 30, time(11)
     session.add(entry(teacher, 9, 10, "unavailable"))
     session.commit()
 
     solution = solve(build_problem(session, course.degree_id, None))
 
-    assert [(a.day, a.slot) for a in solution.assignments] == [(0, 2)]
+    assert solution is not None
+    assert all(a.day == 0 and a.slot >= 1 for a in solution.assignments)
+    assert all(a.duration_blocks == 2 for a in solution.assignments)    

@@ -11,6 +11,7 @@ from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
 from app.auth import CurrentUser, get_current_user
+from app.availability_window import require_open_window_for_teacher
 from app.database import get_session
 from app.models import AppUser, Teacher, TeacherAvailability
 from app.slot_config import WEEKDAY_NAMES, _load_or_create
@@ -107,6 +108,7 @@ def replace_availability(
 ) -> list[TeacherAvailability]:
     _check_access(teacher_id, user, session)
     _load_teacher(teacher_id, session)
+    require_open_window_for_teacher(user, teacher_id, session)  # KAN-73
     _validate_against_grid(entries, session)
     session.execute(
         delete(TeacherAvailability).where(TeacherAvailability.teacher_id == teacher_id)

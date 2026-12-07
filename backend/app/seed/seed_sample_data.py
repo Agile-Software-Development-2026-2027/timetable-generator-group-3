@@ -217,9 +217,10 @@ def load_dataset(session: Session, data: dict, *, reuse_existing_rooms: bool = F
             "year_id": year.id,
             "weekly_hours": item["weekly_hours"],
             "enrolled_students": item["enrolled_students"],
-            "requires_computers": item.get("requires_computers", False),
             "requires_lab": item["requires_lab"],
         }
+        if "requires_computers" in item:
+        values["requires_computers"] = item["requires_computers"]
         course = get_or_create(session, Course, {"semester_id": semester.id, "name": item["name"]}, values)
         existing_meetings = [m.duration_minutes for m in course.meetings]
         if existing_meetings and existing_meetings != item["meetings"]:

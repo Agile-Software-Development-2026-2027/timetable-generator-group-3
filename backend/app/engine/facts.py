@@ -203,6 +203,16 @@ def workload_facts(
                 lines.append(f"next_slot({day},{index},{index + 1}).")
 
     return lines
+
+def lock_timetable_rooms(session: Session) -> None:
+    """Serialize timetable generation and manual edits in PostgreSQL.
+
+    Acquire shared room locks in a consistent order and hold them
+    until the surrounding database transaction finishes.
+    """
+    session.scalars(
+        select(Room).order_by(Room.id).with_for_update()
+    ).all()
     
 
 def build_problem(

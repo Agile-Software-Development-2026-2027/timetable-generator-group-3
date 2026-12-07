@@ -277,7 +277,13 @@ def dataset(**course_fields):
     return {
         "degree": {"name": "Data Science"},
         "years": [{"number": 1, "semesters": [1]}],
-        "rooms": [],
+        "rooms": [{     
+            "code": "PC1",     
+            "capacity": 30,     
+            "is_lab": False,     
+            "has_computers": True,     
+            "has_projector": False, 
+        }],
         "teachers": [{"name": "Ada Lovelace", "identifier": "T001"}],
         "courses": [{"name": "Programming Lab", "year": 1, "semester": 1, "weekly_hours": 2, "meetings": [120],
                      "enrolled_students": 20, "requires_lab": False, "teacher_ids": ["T001"],

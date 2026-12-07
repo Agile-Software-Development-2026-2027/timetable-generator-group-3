@@ -57,8 +57,8 @@ def test_validation_rejects_different_rooms_in_adjacent_slots():
     problem = make_problem(courses, rooms)
     solution = Solution(
         assignments=[
-            Assignment(1, 1, 0, 0),
-            Assignment(2, 2, 0, 1),
+            Assignment(1, 1, 1, 0, 0, 2),
+            Assignment(2, 1, 2, 0, 1, 2),
         ],
         scheduled_ids={1, 2},
     )
@@ -73,8 +73,8 @@ def test_validation_allows_different_rooms_with_one_intervening_slot():
     problem = make_problem(courses, rooms)
     solution = Solution(
         assignments=[
-            Assignment(1, 1, 0, 0),
-            Assignment(2, 2, 0, 2),
+            Assignment(1, 1, 1, 0, 0, 2),
+            Assignment(2, 1, 2, 0, 2, 2),
         ],
         scheduled_ids={1, 2},
     )
@@ -88,8 +88,8 @@ def test_validation_allows_consecutive_slots_in_the_same_room():
     problem = make_problem(courses, rooms)
     solution = Solution(
         assignments=[
-            Assignment(1, 1, 0, 0),
-            Assignment(2, 1, 0, 1),
+            Assignment(1, 1, 1, 0, 0, 2),
+            Assignment(2, 1, 1, 0, 2, 2),
         ],
         scheduled_ids={1, 2},
     )
@@ -103,8 +103,8 @@ def test_validation_does_not_apply_buffer_between_different_groups():
     problem = make_problem(courses, rooms)
     solution = Solution(
         assignments=[
-            Assignment(1, 1, 0, 0),
-            Assignment(2, 2, 0, 1),
+            Assignment(1, 1, 1, 0, 0, 2),
+            Assignment(2, 1, 2, 0, 1, 2),
         ],
         scheduled_ids={1, 2},
     )
@@ -118,8 +118,8 @@ def test_validation_does_not_apply_buffer_between_different_days():
     problem = make_problem(courses, rooms, day_count=2)
     solution = Solution(
         assignments=[
-            Assignment(1, 1, 0, 0),
-            Assignment(2, 2, 1, 1),
+            Assignment(1, 1, 1, 0, 0, 2),
+            Assignment(2, 1, 2, 1, 1, 2),
         ],
         scheduled_ids={1, 2},
     )
@@ -135,8 +135,8 @@ def test_reason_identifies_room_transition_as_the_blocking_constraint():
     problem = make_problem([first, second, target], rooms, day_count=1)
     solution = Solution(
         assignments=[
-            Assignment(1, 1, 0, 0),
-            Assignment(2, 2, 0, 2),
+            Assignment(1, 1, 1, 0, 0, 2),
+            Assignment(2, 1, 2, 0, 2, 2),
         ],
         scheduled_ids={1, 2},
     )

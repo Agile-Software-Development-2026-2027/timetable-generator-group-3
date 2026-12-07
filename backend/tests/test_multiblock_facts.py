@@ -1,8 +1,6 @@
 """KAN-52/KAN-78: session length facts (part, fits) built from the grid."""
 from datetime import time
 
-import pytest
-
 from app.engine.facts import start_slots
 
 

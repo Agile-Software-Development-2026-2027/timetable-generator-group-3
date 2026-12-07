@@ -47,7 +47,7 @@ def test_valid_two_block_session_passes():
 
 def test_session_running_past_the_end_of_the_day_is_rejected():
     problem = make_problem([(1, 1, 2)])
-    with pytest.raises(InvalidScheduleError, match="does not exist"):
+    with pytest.raises(InvalidScheduleError, match="extends beyond available slots"):
         validate_solution(problem, Solution([Assignment(1, 1, 1, 0, 3, 2)], {1}))
 
 
@@ -60,7 +60,7 @@ def test_session_across_a_gap_in_the_grid_is_rejected():
 
 def test_overlapping_sessions_of_same_course_are_rejected():
     problem = make_problem([(1, 2, 2)])
-    with pytest.raises(InvalidScheduleError, match="two sessions in one slot"):
+    with pytest.raises(InvalidScheduleError, match="has multiple assignments"):
         validate_solution(problem, Solution(
             [Assignment(1, 1, 1, 0, 0, 2), Assignment(1, 1, 1, 0, 1, 2)], {1}
         ))
@@ -105,5 +105,5 @@ def test_number_of_sessions_not_hours_is_checked():
         ],
         {1}
     ))
-    with pytest.raises(InvalidScheduleError, match="expected 2 sessions, got 1"):
+    with pytest.raises(InvalidScheduleError, match="expected 2 meetings, got 1"):
         validate_solution(problem, Solution([Assignment(1, 1, 1, 0, 0, 2)], {1}))

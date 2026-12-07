@@ -8,24 +8,24 @@ from app.engine.reasons import unscheduled_course_reason
 from app.models import Course, CourseMeeting, Degree, Room, SlotConfig, ScheduleSession, Semester, Year
 
 
-def test_generation_creates_exact_hours_and_can_regenerate(director_generation_client, session, course):
+def test_generation_creates_exact_hours_and_can_regenerate(legacy_director_client, session, course):
     session.add(Room(code="MT1", capacity=110, is_lab=False, has_projector=True))
     session.commit()
     payload = {"degree_id": course.degree_id, "semester_id": course.semester_id}
 
-    first = director_generation_client.post("/timetable/generate", json=payload)
+    first = legacy_director_client.post("/timetable/generate", json=payload)
     assert first.status_code == 200, first.text
     assert first.json() == {"status": "ok", "sessions_created": 2, "unscheduled": []}
 
-    second = director_generation_client.post("/timetable/generate", json=payload)
+    second = legacy_director_client.post("/timetable/generate", json=payload)
     assert second.status_code == 200, second.text
     assert second.json()["sessions_created"] == 2
-    sessions = director_generation_client.get("/timetable/sessions").json()
+    sessions = legacy_director_client.get("/timetable/sessions").json()
     assert len(sessions) == 2  # replacement rather than duplication
     assert len({(s["weekday"], s["start_time"]) for s in sessions}) == 2
 
 
-def test_no_eligible_room_does_not_erase_existing_schedule(director_generation_client, session, course):
+def test_no_eligible_room_does_not_erase_existing_schedule(legacy_director_client, session, course):
     room = Room(code="SMALL", capacity=10)
     session.add(room)
     session.flush()
@@ -33,7 +33,7 @@ def test_no_eligible_room_does_not_erase_existing_schedule(director_generation_c
                                 weekday=0, start_time=time(9),
                                 end_time=time(10)))
     session.commit()
-    result = director_generation_client.post("/timetable/generate", json={"degree_id": course.degree_id})
+    result = legacy_director_client.post("/timetable/generate", json={"degree_id": course.degree_id})
     assert result.status_code == 200
     assert result.json()["status"] == "infeasible"
     assert result.json()["sessions_created"] == 0
@@ -48,11 +48,11 @@ def test_no_eligible_room_does_not_erase_existing_schedule(director_generation_c
     assert result.json()["unscheduled"][0]["reason"] == (
         "Room capacity: No room fits 80 students: SMALL (10 seats)."
     )
-    assert len(director_generation_client.get("/timetable/sessions").json()) == 1
+    assert len(legacy_director_client.get("/timetable/sessions").json()) == 1
 
 
 def test_over_capacity_lab_returns_partial_and_saves_only_valid_sessions(
-    director_generation_client, session, course,
+    legacy_director_client, session, course,
 ):
     lecture_room = Room(code="LECTURE", capacity=110)
     undersized_lab = Room(code="SMALL-LAB", capacity=40, is_lab=True)
@@ -70,7 +70,7 @@ def test_over_capacity_lab_returns_partial_and_saves_only_valid_sessions(
     session.add_all([lecture_room, undersized_lab, smaller_lab, lab_course])
     session.commit()
 
-    result = director_generation_client.post("/timetable/generate", json={"degree_id": course.degree_id})
+    result = legacy_director_client.post("/timetable/generate", json={"degree_id": course.degree_id})
 
     assert result.status_code == 200, result.text
     body = result.json()
@@ -85,7 +85,7 @@ def test_over_capacity_lab_returns_partial_and_saves_only_valid_sessions(
     )
     assert "TINY-LAB" not in body["unscheduled"][0]["reason"]
 
-    saved = director_generation_client.get("/timetable/sessions").json()
+    saved = legacy_director_client.get("/timetable/sessions").json()
     assert len(saved) == 2
     assert all(item["course_id"] == course.id for item in saved)
     assert all(item["room_code"] == "LECTURE" for item in saved)
@@ -133,7 +133,7 @@ def test_unscheduled_reason_identifies_teacher_and_grid_constraints():
     )
 
 
-def test_generation_preserves_outside_scope(director_generation_client, session, course):
+def test_generation_preserves_outside_scope(legacy_director_client, session, course):
     other_degree = Degree(name="Different degree")
     other_year = Year(number=1, degree=other_degree)
     other_sem = Semester(number=1, year=other_year)
@@ -150,10 +150,10 @@ def test_generation_preserves_outside_scope(director_generation_client, session,
                                 weekday=0, start_time=time(9), end_time=time(11)))
     session.commit()
 
-    result = director_generation_client.post("/timetable/generate", json={"degree_id": course.degree_id})
+    result = legacy_director_client.post("/timetable/generate", json={"degree_id": course.degree_id})
     assert result.status_code == 200, result.text
     assert result.json()["status"] == "ok"
-    saved = director_generation_client.get("/timetable/sessions").json()
+    saved = legacy_director_client.get("/timetable/sessions").json()
     assert len(saved) == 3
     assert any(s["course_id"] == other.id and s["weekday"] == 0
                and s["start_time"].startswith("09:00") for s in saved)
@@ -174,7 +174,7 @@ def test_missing_degree_returns_404(director_client):
     assert result.status_code == 404
 
 
-def test_clear_removes_only_selected_degree_and_allows_regenerate(director_generation_client, session, course):
+def test_clear_removes_only_selected_degree_and_allows_regenerate(legacy_director_client, session, course):
     other_degree = Degree(name="Different degree")
     other_year = Year(number=1, degree=other_degree)
     other_sem = Semester(number=1, year=other_year)
@@ -191,11 +191,11 @@ def test_clear_removes_only_selected_degree_and_allows_regenerate(director_gener
                                 weekday=0, start_time=time(9), end_time=time(11)))
     session.commit()
 
-    generated = director_generation_client.post("/timetable/generate", json={"degree_id": course.degree_id})
+    generated = legacy_director_client.post("/timetable/generate", json={"degree_id": course.degree_id})
     assert generated.json()["sessions_created"] == 2
-    assert len(director_generation_client.get("/timetable/sessions").json()) == 3
+    assert len(legacy_director_client.get("/timetable/sessions").json()) == 3
 
-    visible = director_generation_client.get("/timetable/sessions").json()
+    visible = legacy_director_client.get("/timetable/sessions").json()
     assert len(visible) == 4
 
     other_session = session.query(ScheduleSession).filter_by(
@@ -203,13 +203,13 @@ def test_clear_removes_only_selected_degree_and_allows_regenerate(director_gener
     ).one_or_none()
     assert other_session is not None
 
-    cleared = director_generation_client.delete(f"/timetable/sessions?degree_id={course.degree_id}")
+    cleared = legacy_director_client.delete(f"/timetable/sessions?degree_id={course.degree_id}")
     assert cleared.status_code == 204
     remaining = session.query(ScheduleSession).filter_by(
         course_id=other.id
     ).one_or_none()
     assert remaining is not None
-    regenerated = director_generation_client.post("/timetable/generate", json={"degree_id": course.degree_id})
+    regenerated = legacy_director_client.post("/timetable/generate", json={"degree_id": course.degree_id})
     assert regenerated.status_code == 200
     body = regenerated.json()
     quality = body.pop("optimisation")
@@ -236,7 +236,7 @@ def test_clear_requires_existing_degree(director_client):
     assert director_client.delete("/timetable/sessions?degree_id=99999").status_code == 404
 
 
-def test_generation_preserves_other_semesters_in_same_degree(director_generation_client, session, course):
+def test_generation_preserves_other_semesters_in_same_degree(legacy_director_client, session, course):
     room = Room(code="MT1", capacity=110, is_lab=False, has_projector=True)
     other_semester = Semester(number=2, year_id=course.year_id)
     session.add_all([room, other_semester])
@@ -263,7 +263,7 @@ def test_generation_preserves_other_semesters_in_same_degree(director_generation
     session.add(existing_session)
     session.commit()
 
-    result = director_generation_client.post(
+    result = legacy_director_client.post(
         "/timetable/generate",
         json={
             "degree_id": course.degree_id,
@@ -273,7 +273,7 @@ def test_generation_preserves_other_semesters_in_same_degree(director_generation
 
     assert result.status_code == 200, result.text
 
-    saved = director_generation_client.get("/timetable/sessions").json()
+    saved = legacy_director_client.get("/timetable/sessions").json()
     other_sessions = [
         item for item in saved if item["course_id"] == other_course.id
     ]
@@ -283,7 +283,7 @@ def test_generation_preserves_other_semesters_in_same_degree(director_generation
     assert other_sessions[0]["start_time"] == "14:00:00"
 
 
-def test_generation_rejects_semester_from_another_degree(director_generation_client, session, course):
+def test_generation_rejects_semester_from_another_degree(legacy_director_client, session, course):
     other_degree = Degree(name="Mathematics")
     other_year = Year(number=1, degree=other_degree)
     other_semester = Semester(number=1, year=other_year)
@@ -291,7 +291,7 @@ def test_generation_rejects_semester_from_another_degree(director_generation_cli
     session.add(other_degree)
     session.commit()
 
-    response = director_generation_client.post(
+    response = legacy_director_client.post(
         "/timetable/generate",
         json={
             "degree_id": course.degree_id,
@@ -311,7 +311,7 @@ def _minutes(value):
 # KAN-52: on a 30-minute grid a 60-minute session spans two consecutive blocks
 # and is saved as one row with its real start and end time.
 def test_generation_saves_real_start_and_end_of_multi_block_sessions(
-    director_generation_client, session, course,
+    legacy_director_client, session, course,
 ):
     session.add_all([
         Room(code="MT1", capacity=110, is_lab=False, has_projector=True),
@@ -320,14 +320,14 @@ def test_generation_saves_real_start_and_end_of_multi_block_sessions(
     ])
     session.commit()
 
-    result = director_generation_client.post(
+    result = legacy_director_client.post(
         "/timetable/generate",
         json={"degree_id": course.degree_id, "semester_id": course.semester_id},
     )
 
     assert result.status_code == 200, result.text
     assert result.json()["sessions_created"] == course.weekly_hours
-    saved = [s for s in director_generation_client.get("/timetable/sessions").json()
+    saved = [s for s in legacy_director_client.get("/timetable/sessions").json()
              if s["course_id"] == course.id]
     assert len(saved) == course.weekly_hours
     for item in saved:
@@ -338,7 +338,7 @@ def test_generation_saves_real_start_and_end_of_multi_block_sessions(
 
 
 def test_total_sessions_counts_only_the_generated_semester_in_sessions(
-    director_generation_client, session, course,
+    legacy_director_client, session, course,
 ):
     """KAN-77: the summary total is the scope's sessions, not the degree's hours."""
     other_semester = Semester(number=2, year_id=course.year_id)
@@ -347,13 +347,17 @@ def test_total_sessions_counts_only_the_generated_semester_in_sessions(
     session.add_all([
         Course(name="Long sessions", degree_id=course.degree_id, year_id=course.year_id,
                semester_id=course.semester_id, weekly_hours=6, enrolled_students=30,
-               session_duration_minutes=120),
+               meetings=[
+                    CourseMeeting(duration_minutes=120),
+                    CourseMeeting(duration_minutes=120),
+                    CourseMeeting(duration_minutes=120),
+                ],),
         Course(name="Other semester", degree_id=course.degree_id, year_id=course.year_id,
                semester_id=other_semester.id, weekly_hours=5, enrolled_students=30),
     ])
     session.commit()
 
-    result = director_generation_client.post("/timetable/generate", json={
+    result = legacy_director_client.post("/timetable/generate", json={
         "degree_id": course.degree_id, "semester_id": course.semester_id,
     })
 

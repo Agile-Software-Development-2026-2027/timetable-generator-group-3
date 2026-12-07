@@ -298,3 +298,19 @@ ALTER TABLE app_user
         OR (role = 'teacher' AND teacher_id IS NOT NULL AND student_id IS NULL)
         OR (role = 'student' AND student_id IS NOT NULL AND teacher_id IS NULL)
     );
+
+-- KAN-73: availability submission window per degree, and when each teacher
+-- last submitted their availability. Brian applies this to Supabase.
+ALTER TABLE teacher ADD COLUMN availability_submitted_at TIMESTAMP WITH TIME ZONE;
+
+CREATE TABLE availability_window (
+	degree_id INTEGER NOT NULL, 
+	opens_at TIMESTAMP WITH TIME ZONE NOT NULL, 
+	closes_at TIMESTAMP WITH TIME ZONE NOT NULL, 
+	PRIMARY KEY (degree_id), 
+	CONSTRAINT ck_availability_window_order CHECK (opens_at < closes_at), 
+	FOREIGN KEY(degree_id) REFERENCES degree (id) ON DELETE CASCADE
+);
+
+-- Windows are read and written through the authorized backend only.
+ALTER TABLE availability_window ENABLE ROW LEVEL SECURITY;

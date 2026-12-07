@@ -13,6 +13,7 @@ from app.database import get_session
 from app.engine.engine import solve
 from app.engine.facts import build_problem, lock_timetable_rooms
 from app.engine.preflight import PreflightWarning, check_preflight
+from app.availability_window import pending_teachers
 from app.engine.reasons import unscheduled_course_reason
 from app.engine.validation import validate_solution
 from app.models import Degree, ScheduleSession, Semester
@@ -77,7 +78,16 @@ def preflight_timetable(
             raise HTTPException(404, "Semester not found in selected degree.")
 
     problem = build_problem(session, degree_id, semester_id)
-    return PreflightResult(warnings=check_preflight(problem))
+    warnings = check_preflight(problem)
+    # KAN-73: warn while some of the degree's teachers have not submitted.
+    pending = pending_teachers(session, degree_id)
+    if pending:
+        verb = "teacher has" if pending == 1 else "teachers have"
+        warnings.append(PreflightWarning(
+            type="availability_pending", severity="warning",
+            message=f"{pending} {verb} not submitted their availability.",
+        ))
+    return PreflightResult(warnings=warnings)
 
 
 @router.post("/timetable/generate", response_model=GenerateResult)

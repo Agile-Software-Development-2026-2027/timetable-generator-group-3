@@ -10,6 +10,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
 from app.auth import CurrentUser, get_current_user
+from app.availability_window import require_open_window_for_teacher
 from app.database import get_session
 from app.models import AppUser, Teacher, TeacherPreferences
 from app.slot_config import _load_or_create
@@ -108,6 +109,7 @@ def replace_preferences(
 ) -> TeacherPreferencesView:
     _check_access(teacher_id, user, session)
     _check_teacher(teacher_id, session)
+    require_open_window_for_teacher(user, teacher_id, session)  # KAN-73
     _validate_working_days(data, session)
 
     preferences = session.get(TeacherPreferences, teacher_id)

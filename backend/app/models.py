@@ -206,6 +206,10 @@ class Teacher(Base):
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     name: Mapped[str] = mapped_column(String(255), nullable=False)
     identifier: Mapped[str] = mapped_column(String(255), nullable=False, unique=True)
+    # KAN-73: when the teacher last submitted their availability (null = never).
+    availability_submitted_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
 
     courses: Mapped[list["Course"]] = relationship(
         secondary=course_teacher,
@@ -217,6 +221,22 @@ class Teacher(Base):
         CheckConstraint(
             "length(trim(identifier)) > 0", name="ck_teacher_identifier_not_empty"
         ),
+    )
+
+
+class AvailabilityWindow(Base):
+    """KAN-73: the period in which a degree's teachers submit their availability."""
+
+    __tablename__ = "availability_window"
+
+    degree_id: Mapped[int] = mapped_column(
+        ForeignKey("degree.id", ondelete="CASCADE"), primary_key=True
+    )
+    opens_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    closes_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+
+    __table_args__ = (
+        CheckConstraint("opens_at < closes_at", name="ck_availability_window_order"),
     )
 
 

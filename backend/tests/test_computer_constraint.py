@@ -21,7 +21,7 @@ from tests.conftest import manage_degrees
 def degree(session, legacy_director_client):
     semester = Semester(number=1)
     year = Year(number=1, semesters=[semester])
-    record = Degree(name="Computer Science", years=[year])
+    record = Degree(name="Computer Science Test", years=[year])
     session.add(record)
     session.commit()
     manage_degrees(session, legacy_director_client, record.id)

@@ -343,5 +343,3 @@ def test_create_and_update_return_enriched_sessions(director_session_filters_cli
     assert updated.json()["room_code"] == "KAN61-FILTER-LAB"
     friday = director_session_filters_client.get("/timetable/sessions?weekday=4").json()
     assert friday == [updated.json()]
-
-pytestmark = pytest.mark.usefixtures("legacy_director_client")

@@ -1,7 +1,9 @@
 """KAN-68: a group's capacity leaves out the slots its other sessions already use."""
 from datetime import time
+from types import SimpleNamespace
 
-from app.engine.facts import build_problem
+from app.engine.engine import SolveMetrics, solve
+from app.engine.facts import Problem, build_problem
 from app.engine.reasons import unscheduled_course_reason
 from app.models import Course, Room, ScheduleSession, Semester, SlotConfig
 
@@ -81,3 +83,33 @@ def test_reason_reports_the_slots_left_after_other_sessions(session, course):
     assert unscheduled_course_reason(problem, course, None).startswith(
         "Grid capacity: Grid has 1 slot of 60 min; this semester needs"
     )
+
+
+def test_solver_skips_the_strict_model_when_busy_slots_leave_too_little_room():
+    # 3 slots, one already used by another session of the group: 2 are left
+    # for 3 hours of courses, so the strict model cannot succeed.
+    facts = """
+    course(1,1). course(2,2).
+    students(1,20). students(2,20).
+    room(1,100).
+    group(1,1). group(2,1).
+    slot(0,0). slot(0,1). slot(0,2).
+    busy_group(1,0,0).
+    sessions(1,1). duration(1,1). sessions(2,2). duration(2,1).
+    start_ok(1,0,0). start_ok(1,0,1). start_ok(1,0,2).
+    start_ok(2,0,0). start_ok(2,0,1). start_ok(2,0,2).
+    """
+    courses = [SimpleNamespace(id=1, semester_id=1, weekly_hours=1),
+               SimpleNamespace(id=2, semester_id=1, weekly_hours=2)]
+    problem = Problem(courses=courses, rooms=[1],
+                      slots={(0, s): (None, None) for s in range(3)},
+                      facts=facts, group_capacity={1: 2},
+                      busy_groups={(1, 0, 0)})
+    metrics: list[SolveMetrics] = []
+
+    solution = solve(problem, metrics=metrics)
+
+    assert [attempt.mode for attempt in metrics] == ["partial"]
+    assert solution is not None
+    assert solution.scheduled_ids == {2}  # the 2-hour course fills both free slots
+    assert all(a.slot != 0 for a in solution.assignments)

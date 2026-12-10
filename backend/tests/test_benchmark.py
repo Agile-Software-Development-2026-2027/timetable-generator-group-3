@@ -1,4 +1,4 @@
-﻿"""KAN-80 benchmark and performance instrumentation tests."""
+"""KAN-80 benchmark and performance instrumentation tests."""
 
 import json
 
@@ -189,6 +189,9 @@ def test_benchmark_cli_json_output(tmp_path, capsys):
 
     assert report["metadata"]["scenario"] == "independent"
     assert report["metadata"]["solver_budget_seconds"] > 0
+    assert report["metadata"]["solver_options"] == list(
+        benchmark.SOLVER_OPTIONS
+    )
     assert report["metadata"]["datasets"][0]["name"] == path.name
     assert len(report["metadata"]["datasets"][0]["sha256"]) == 64
 

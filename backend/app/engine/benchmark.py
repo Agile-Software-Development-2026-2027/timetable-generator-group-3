@@ -24,7 +24,12 @@ from sqlalchemy import create_engine, event, select
 from sqlalchemy.orm import Session
 
 from app.database import Base
-from app.engine.engine import SOLVER_BUDGET_SECONDS, SolveMetrics, solve
+from app.engine.engine import (
+    SOLVER_BUDGET_SECONDS,
+    SOLVER_OPTIONS,
+    SolveMetrics,
+    solve,
+)
 from app.engine.facts import build_problem
 from app.engine.validation import validate_solution
 from app.models import Degree, ScheduleSession
@@ -291,6 +296,7 @@ def main(argv: list[str] | None = None) -> int:
     metadata = {
         "scenario": args.scenario,
         "solver_budget_seconds": SOLVER_BUDGET_SECONDS,
+        "solver_options": list(SOLVER_OPTIONS),
         "python": platform.python_version(),
         "clingo": version("clingo"),
         "platform": platform.platform(),
@@ -308,6 +314,7 @@ def main(argv: list[str] | None = None) -> int:
     print("KAN-80 ASP engine benchmark")
     print(f"Scenario: {args.scenario}")
     print(f"Solver budget: {SOLVER_BUDGET_SECONDS:.1f}s")
+    print(f"Solver options: {' '.join(SOLVER_OPTIONS)}")
     print(f"Python: {metadata['python']} | Clingo: {metadata['clingo']}")
     print("Database: isolated in-memory SQLite")
 

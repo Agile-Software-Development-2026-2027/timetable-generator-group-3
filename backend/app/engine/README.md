@@ -350,7 +350,7 @@ Summary:
 - Grounding is a significant bottleneck for the largest degree.
 - The remaining degrees find complete timetables but spend most of their
   generation time searching for better solutions.
-- The current solver wait budget does not deduct grounding time.
+- The preliminary baseline solver wait budget did not deduct grounding time.
   Grounding and cancellation overhead can therefore cause total
   generation time to exceed the configured budget.
 - AI and Computer Science times out before finding a model. This does
@@ -360,11 +360,236 @@ Summary:
 These measurements are preliminary single-run observations. Runtime and
 best-found optimization costs can vary between runs.
 
-The existing `SOLVER_BUDGET_SECONDS = 7.0` and ASP encoding are deliberately
-preserved in the benchmark implementation. Performance optimization and
-budget selection will be addressed separately.
+The preliminary benchmark preserved the existing seven-second solver
+budget and ASP encoding to establish a before-optimization baseline.
 
-The final before-and-after comparison must be repeated on the expanded
-KAN-79 dataset using identical datasets, benchmark scenarios, hardware
-and software versions. Multiple runs should be used to assess timing
-variability.
+The final before-and-after comparison below uses the expanded KAN-79
+dataset, matching benchmark scenarios and three repetitions per scenario.
+
+### Final performance optimization (KAN-80)
+
+The expanded KAN-79 dataset contains seven degree programs, 38 populated
+semesters, 127 courses and 250 expected teaching sessions.
+
+The final optimization reduces ASP grounding complexity and accounts for
+grounding and initialization within the solver time budget, while retaining
+the existing scheduling constraints, optimization priorities and whole-course
+partial fallback.
+
+#### ASP encoding improvements
+
+- Replace pairwise same-course overlap checks with cardinality constraints
+  over distinct placements covering each timetable block.
+- Replace pairwise room, student-group and teacher conflict checks with
+  cardinality constraints.
+- Project course occupancy before checking shared student and teacher
+  resources, avoiding unnecessary room combinations.
+- Project occupancy onto student groups and rooms before checking room
+  transition buffers.
+- Strengthen strict-mode propagation by requiring each student group to
+  receive its complete number of teaching blocks.
+- Preserve support for mixed-duration sessions, legacy start facts and
+  existing external timetable reservations.
+
+The strict-mode occupancy constraint is redundant with the existing
+complete-course and non-overlap requirements. It strengthens propagation
+without intentionally changing the feasible solution space.
+
+#### Solver configuration and time budget
+
+The configured solver budget remains unchanged at seven seconds:
+
+```python
+SOLVER_BUDGET_SECONDS = 7.0
+SOLVER_SAFETY_RESERVE_SECONDS = 0.25
+```
+
+The production Clingo configuration is:
+
+```text
+--models=0 --warn=none --configuration=frumpy --parallel-mode=4
+```
+
+Strict and partial solving attempts share a single deadline. Initialization
+and grounding consume the available attempt budget rather than receiving
+additional solving time afterwards.
+
+A 250 ms safety reserve leaves headroom for cancellation, statistics
+collection and solution finalization. The solver retains the best model
+found before cancellation and distinguishes a feasible best-found solution
+from a solution whose optimality has been proven.
+
+Grounding is synchronous and cannot be interrupted through the asynchronous
+solve handle. The safety reserve therefore improves observed budget
+compliance but does not provide an absolute hard real-time guarantee.
+
+Benchmark generation time includes fact construction and solving, but
+excludes schedule validation, database persistence and HTTP overhead.
+
+#### Final benchmark methodology
+
+The before-and-after comparison uses:
+
+- Baseline revision `de9fb25244ec0fb3d3024efa90b7aa6b37875089`.
+- The expanded seven-degree KAN-79 seed dataset.
+- Windows, Python 3.12.3 and Clingo 5.8.3.
+- Three independent and three sequential benchmark repetitions.
+- Seven degree-generation executions per repetition.
+- The production fact builder, solver and schedule validator.
+- An isolated in-memory SQLite database.
+
+Three implementation versions were evaluated:
+
+- Baseline: original ASP encoding and solver configuration.
+- O5.2: optimized ASP encoding, solver configuration and grounding-aware
+  attempt budgets.
+- O5.3: final implementation, additionally reserving 250 ms for solver
+  cancellation and finalization.
+
+#### Independent benchmark results
+
+Each version was evaluated over 21 degree-generation executions.
+
+| Metric | Baseline | O5.2 | Final O5.3 |
+|---|---:|---:|---:|
+| Mean generation time (s) | 11.7069 | 7.1272 | 6.8795 |
+| Maximum generation time (s) | 18.579 | 7.235 | 6.953 |
+| Total generation time (s) | 245.844 | 149.671 | 144.469 |
+| Complete schedules | 18/21 | 21/21 | 21/21 |
+| Valid returned schedules | 18/21 | 21/21 | 21/21 |
+| Courses scheduled | 339/381 | 381/381 | 381/381 |
+| Sessions generated | 666/750 | 750/750 | 750/750 |
+| Generations within 7 seconds | 0/21 | 0/21 | 21/21 |
+
+The final implementation reduces mean independent generation time by
+approximately 41.24% compared with the baseline, while increasing complete
+schedule coverage from 18/21 to 21/21 executions.
+
+All independent degree-generation executions return complete, valid
+timetables within the configured seven-second budget.
+
+#### Sequential benchmark results
+
+Each version was evaluated over 21 degree-generation executions, preserving
+earlier timetable reservations within each repetition.
+
+| Metric | Baseline | O5.2 | Final O5.3 |
+|---|---:|---:|---:|
+| Mean generation time (s) | 11.4032 | 6.8759 | 6.2990 |
+| Maximum generation time (s) | 20.828 | 7.188 | 6.937 |
+| Total generation time (s) | 239.468 | 144.393 | 132.280 |
+| Complete schedules | 9/21 | 11/21 | 10/21 |
+| Valid returned schedules | 18/21 | 21/21 | 21/21 |
+| Courses scheduled | 292/381 | 345/381 | 337/381 |
+| Sessions generated | 574/750 | 678/750 | 662/750 |
+| Generations within 7 seconds | 1/21 | 2/21 | 21/21 |
+
+The final implementation reduces mean sequential generation time by
+approximately 44.76% compared with the baseline and schedules 45 additional
+courses and 88 additional sessions across the three repetitions.
+
+Compared with O5.2, the final implementation schedules eight fewer courses
+and 16 fewer sessions across the sequential repetitions. This is an observed
+coverage trade-off associated with the final budget-constrained configuration.
+
+Sequential generation remains order-dependent. Earlier allocations can
+restrict the rooms and teachers available to later degrees. Partial results
+do not establish that the combined dataset is globally infeasible.
+
+#### Individual semester verification
+
+An additional isolated verification generated every populated semester
+independently using the production fact builder, solver and validator.
+
+Completeness was checked against the expected course IDs and the expected
+number of sessions per course derived from `Problem.session_lengths()`.
+
+| Metric | Final O5.3 |
+|---|---:|
+| Degree programs | 7 |
+| Populated semesters tested | 38 |
+| Complete and valid schedules | 38/38 |
+| Courses scheduled | 127/127 |
+| Sessions generated | 250/250 |
+| Generations within 7 seconds | 38/38 |
+| Mean first-model time (s) | 0.3072 |
+| Maximum first-model time (s) | 0.9840 |
+| Mean generation time (s) | 1.0456 |
+| Maximum generation time (s) | 6.9220 |
+| Total generation time (s) | 39.7340 |
+| Optimization timeouts | 4 |
+
+All four optimization timeouts returned complete, valid schedules.
+A timeout indicates that optimization did not finish, not necessarily
+that timetable generation failed.
+
+Independent semester verification does not establish simultaneous
+feasibility across all semesters sharing the same resources.
+
+#### Schedule quality
+
+The existing optimization objectives and priority levels are retained.
+Best-found objective values may vary because optimization is time-limited
+and uses parallel solving.
+
+Across the 21 independent executions, the baseline and final implementation
+produced the following descriptive quality totals:
+
+| Metric | Baseline | Final O5.3 |
+|---|---:|---:|
+| Student gaps | 109 | 66 |
+| Same-day sessions | 3 | 0 |
+| Edge slots | 114 | 207 |
+| Extra rooms per course | 140 | 168 |
+
+These totals must be interpreted alongside schedule coverage. The baseline
+scheduled fewer courses and sessions, so the raw totals are not directly
+comparable measures of overall timetable quality.
+
+The final implementation prioritizes complete, valid timetables within
+the configured time budget while continuing to optimize the existing
+soft constraints.
+
+#### Reproducing the degree benchmarks
+
+From the backend directory, with the virtual environment activated:
+
+```bash
+python -m app.engine.benchmark --scenario independent --json-output independent.json
+python -m app.engine.benchmark --scenario sequential --json-output sequential.json
+```
+
+Repeat each scenario three times with distinct output filenames.
+
+The JSON reports include dataset hashes, environment information, solver
+options, the configured budget, per-attempt grounding and solving metrics,
+schedule coverage and optimization costs.
+
+Runtime and best-found solutions can vary with hardware, system load,
+solver version and parallel search behavior.
+
+#### Regression testing
+
+```bash
+python -m ruff check .
+python -m pytest tests/test_engine_optimization.py -q
+python -m pytest tests/test_benchmark.py -q
+python -m pytest tests -q
+```
+
+Final verification results:
+
+- 34 optimization regression test cases passed.
+- 1,131 backend test cases passed, with one skipped and zero failures.
+- Full backend Ruff check passed.
+- All 42 independent and sequential degree-generation executions returned
+  valid schedules within seven seconds.
+- All 38 independent semester-generation executions returned complete,
+  valid schedules within seven seconds.
+
+Across the 80 measured generation executions, no generation exceeded the
+configured seven-second budget. The maximum observed generation time was
+6.953 seconds.
+
+These results demonstrate budget compliance on the evaluated datasets
+and environment, rather than a universal runtime or optimality guarantee.

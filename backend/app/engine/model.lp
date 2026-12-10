@@ -33,27 +33,56 @@ assign(C,R,D,S) :- placed(C,_,R,D,S).
 occupies(C,R,D,S..S+B-1) :- placed(C,B,R,D,S).
 
 % Two sessions of the same course never overlap, in the same or another room.
-:- placed(C,B1,R1,D,S1), placed(C,B2,R2,D,S2), (B1,R1,S1) != (B2,R2,S2),
-   S1 <= S2, S2 < S1 + B1.
+% Include every potentially occupied block, including legacy start facts.
+placement_block(D,S..S+B-1) :- start_at(C,B,D,S).
+
+% Count distinct placements covering each block instead of comparing pairs.
+:- course(C,_), placement_block(D,S),
+   2 { placed(C,B,R,D,Start) :
+       start_at(C,B,D,Start), eligible(C,R),
+       Start <= S, S < Start+B }.
 
 % All hard constraints below are written on occupies/4, so they hold for
 % every block of a session, not only for its start.
 
 % A room and a student group each have at most one session per block.
-:- occupies(C1,R,D,S), occupies(C2,R,D,S), C1 < C2.
-:- occupies(C1,_,D,S), occupies(C2,_,D,S), C1 < C2,
-   group(C1,G), group(C2,G).
+% Project occupancy once for shared student and teacher constraints.
+course_occupied(C,D,S) :- occupies(C,_,D,S).
+
+:- room(R,_), placement_block(D,S),
+   2 { occupies(C,R,D,S) : course(C,_) }.
+
+:- group(_,G), placement_block(D,S),
+   2 { course_occupied(C,D,S) : group(C,G) }.
+
+% KAN-80: strengthen propagation for densely occupied student groups.
+% Count only newly scheduled course blocks, excluding external busy slots.
+% Strict mode requires every course to receive its complete block count.
+kan80_group_required_blocks(G,N) :-
+    mode(strict), group(_,G),
+    N = #sum { B*K,C,B : group(C,G), part(C,B,K) }.
+
+kan80_group_scheduled_blocks(G,D,S) :-
+    mode(strict), course_occupied(C,D,S), group(C,G).
+
+:- mode(strict), kan80_group_required_blocks(G,N),
+   #count { D,S : kan80_group_scheduled_blocks(G,D,S) } != N.
 
 % KAN-53: leave enough travel time when a student group changes rooms.
 % Slots are consecutive integers within each day. Same-room transitions
 % do not require a buffer. This also covers two sessions of the same course.
-:- occupies(C1,R1,D,S1), occupies(C2,R2,D,S2),
-   group(C1,G), group(C2,G), R1 != R2,
-   buffer_slots(B), S1 < S2, S2 - S1 <= B.
+% Project course occupancy onto student groups before checking transitions.
+group_room_occupied(G,R,D,S) :-
+    occupies(C,R,D,S), group(C,G).
+
+:- group_room_occupied(G,R1,D,S1),
+   group_room_occupied(G,R2,D,S2),
+   R1 != R2, buffer_slots(B),
+   S1 < S2, S2 - S1 <= B.
 
 % Teachers may teach multiple courses but never simultaneously.
-:- occupies(C1,_,D,S), occupies(C2,_,D,S), C1 < C2,
-   teaches(T,C1), teaches(T,C2).
+:- teaches(T,_), placement_block(D,S),
+   2 { course_occupied(C,D,S) : teaches(T,C) }.
 
 % Existing sessions outside the replacement scope are fixed reservations.
 :- occupies(C,R,D,S), busy_room(R,D,S).

@@ -61,7 +61,7 @@ def test_valid_session_durations(dataset, duration):
     validate_course_grid(FakeSession(30), data)
 
 
-@pytest.mark.parametrize("duration", [0, -30, 100, 12.5, True])
+@pytest.mark.parametrize("duration", [0, -30, 12.5, True])
 def test_invalid_session_durations(dataset, duration):
     data = deepcopy(dataset)
     data["courses"][0]["session_duration_minutes"] = duration
@@ -168,3 +168,59 @@ def test_seed_import_defaults_to_60_minutes(
         )
         assert course is not None
         assert course.session_duration_minutes == 60
+
+
+
+@pytest.mark.parametrize(
+    ("weekly_hours", "duration"),
+    [(5, 180), (11, 180), (4, 180), (5, 90)],
+)
+def test_mixed_session_durations(dataset, weekly_hours, duration):
+    course = dataset["courses"][0]
+    course["weekly_hours"] = weekly_hours
+    course["session_duration_minutes"] = duration
+
+    validate(dataset)
+    validate_course_grid(FakeSession(30), dataset)
+
+
+def test_100_minute_duration_requires_compatible_grid(dataset):
+    dataset["courses"][0]["session_duration_minutes"] = 100
+
+    validate(dataset)
+    validate_course_grid(FakeSession(20), dataset)
+
+    with pytest.raises(ValueError, match="grid block"):
+        validate_course_grid(FakeSession(30), dataset)
+
+
+def test_seed_preview_accepts_mixed_session_durations(seed_api_client, dataset):
+    dataset["courses"][0]["weekly_hours"] = 5
+    dataset["courses"][0]["session_duration_minutes"] = 180
+
+    response = seed_api_client.post("/seed/validate", json=dataset)
+
+    assert response.status_code == 200
+    assert response.json()["valid"] is True
+
+
+def test_seed_import_saves_mixed_session_duration(
+    seed_api_client, dataset, session_factory
+):
+    from sqlalchemy import select
+    from app.models import Course
+
+    dataset["courses"][0]["weekly_hours"] = 5
+    dataset["courses"][0]["session_duration_minutes"] = 180
+
+    response = seed_api_client.post("/seed/import", json=dataset)
+
+    assert response.status_code == 200
+
+    with session_factory() as session:
+        course = session.scalar(
+            select(Course).where(Course.name == "Software Engineering")
+        )
+        assert course is not None
+        assert course.weekly_hours == 5
+        assert course.session_duration_minutes == 180

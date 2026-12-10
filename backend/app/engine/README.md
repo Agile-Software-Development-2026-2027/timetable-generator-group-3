@@ -241,3 +241,130 @@ preferences) should use `occupies/4` too, not `assign/4`.
 `validation.py` and `reasons.py` expand each assignment into its blocks with
 `Problem.covered_slots()`, and generation saves one `schedule_session` row per
 session with its real start and end time (e.g. 09:00–11:00).
+
+## Performance benchmarking (KAN-80)
+
+The benchmark measures the production ASP engine on the JSON seed datasets
+using an isolated, in-memory SQLite database. It does not write to the
+configured application database or require changes to the database schema.
+
+### Running the benchmark
+
+From the `backend/` directory, with the virtual environment activated:
+
+```bash
+# Benchmark every available seed dataset independently.
+python -m app.engine.benchmark
+
+# Generate degrees sequentially, preserving earlier schedules.
+python -m app.engine.benchmark --scenario sequential
+
+# Benchmark one selected dataset.
+python -m app.engine.benchmark --file app/seed/data/mathematics.json
+
+# Export machine-readable results.
+python -m app.engine.benchmark --json-output benchmark-baseline.json
+
+# Run the automated benchmark tests.
+python -m pytest tests/test_benchmark.py -q
+```
+
+The `--file` argument can be repeated to select multiple datasets.
+By default, all JSON files in the seed data directory are loaded.
+
+### Benchmark scenarios
+
+- **Independent:** Each degree is generated without existing timetable
+  reservations, using the room pool loaded from all selected datasets.
+- **Sequential:** Degrees are generated in alphabetical order. Previously
+  generated sessions are preserved so that subsequent degrees respect
+  existing room and teacher reservations.
+
+Both scenarios use the production fact builder, solver and independent
+schedule validator. A returned invalid schedule causes the benchmark to fail.
+
+Sequential results are order-dependent and do not represent simultaneous
+global optimization across all degrees.
+
+### Reported measurements
+
+For each degree, the benchmark reports:
+
+- Number of courses, rooms and available timetable slots.
+- Expected and generated sessions.
+- Scheduled and unscheduled courses.
+- Fact-building and total generation time.
+- Ground atoms and rules for each strict or partial solver attempt.
+- Grounding and solving duration.
+- Time to the first model and the best model found.
+- Number of models found and timeout status.
+- Optimization cost and whether optimality was proven.
+- Student gaps, same-day sessions, edge slots and extra rooms.
+
+Model arrival times are measured from the beginning of each solver attempt,
+including grounding. Generation time includes fact building and solving,
+but excludes schedule validation and persistence.
+
+A timeout without a model is reported separately from an infeasible result.
+A complete timetable can still have a timeout if the solver finds a valid
+solution but does not finish optimization within its allocated time.
+
+The JSON report includes Python and Clingo versions, platform information,
+CPU information, the solver budget and SHA-256 hashes of the selected
+datasets to support reproducible comparisons.
+
+### Preliminary baseline (before optimization)
+
+Measured on Windows with Python 3.12.3 and Clingo 5.8.3, using the
+existing 7-second solver budget and the four seed datasets available
+at base commit `271d617`.
+
+All selected datasets were loaded into an isolated SQLite database,
+providing a shared pool of 22 rooms and 90 weekly timetable slots.
+
+Independent generation:
+
+| Degree | Courses | Ground atoms | Ground rules | Grounding (s) | Solving (s) | First model (s) | Best model (s) | Generation (s) | Scheduled |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| AI and Computer Science | 14 | 64,578 | 2,889,241 | 7.047 | 8.640 | N/A | N/A | 15.750 | 0/14 |
+| Mathematics | 3 | 10,787 | 193,223 | 0.344 | 7.109 | 0.438 | 7.422 | 7.469 | 3/3 |
+| Physics | 6 | 21,311 | 392,840 | 0.703 | 7.172 | 1.469 | 7.484 | 7.906 | 6/6 |
+| Software Engineering | 3 | 13,457 | 320,903 | 0.844 | 7.172 | 1.172 | 6.610 | 8.016 | 3/3 |
+
+Summary:
+
+| Metric | Independent | Sequential |
+|---|---:|---:|
+| Complete degrees | 3/4 | 3/4 |
+| Scheduled courses | 12/26 | 12/26 |
+| Generated sessions | 59/130 | 59/130 |
+| Unscheduled courses | 14 | 14 |
+| Degrees reaching solver timeout | 4 | 4 |
+| Degrees with proven optimality | 0 | 0 |
+| Total generation time (s) | 39.141 | 38.453 |
+
+### Preliminary findings
+
+- AI and Computer Science produces approximately 2.89 million ground
+  rules, indicating substantial grounding complexity.
+- Grounding is a significant bottleneck for the largest degree.
+- The remaining degrees find complete timetables but spend most of their
+  generation time searching for better solutions.
+- The current solver wait budget does not deduct grounding time.
+  Grounding and cancellation overhead can therefore cause total
+  generation time to exceed the configured budget.
+- AI and Computer Science times out before finding a model. This does
+  not establish that the dataset is infeasible.
+- All returned timetables passed independent schedule validation.
+
+These measurements are preliminary single-run observations. Runtime and
+best-found optimization costs can vary between runs.
+
+The existing `SOLVER_BUDGET_SECONDS = 7.0` and ASP encoding are deliberately
+preserved in the benchmark implementation. Performance optimization and
+budget selection will be addressed separately.
+
+The final before-and-after comparison must be repeated on the expanded
+KAN-79 dataset using identical datasets, benchmark scenarios, hardware
+and software versions. Multiple runs should be used to assess timing
+variability.

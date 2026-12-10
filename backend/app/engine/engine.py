@@ -14,6 +14,25 @@ MODEL_PATH = Path(__file__).with_name("model.lp")
 SOLVER_BUDGET_SECONDS = 7.0
 
 
+@dataclass
+class SolveMetrics:
+    """Optional performance measurements for one Clingo attempt (KAN-80)."""
+
+    mode: str
+    budget_seconds: float
+    ground_atoms: int = 0
+    ground_rules: int = 0
+    grounding_seconds: float = 0.0
+    solving_seconds: float = 0.0
+    first_model_seconds: float | None = None
+    best_model_seconds: float | None = None
+    total_seconds: float = 0.0
+    models_found: int = 0
+    timed_out: bool = False
+    optimality_proven: bool = False
+    cost: list[int] | None = None
+
+
 @dataclass(frozen=True)
 class Assignment:
     course_id: int
@@ -77,7 +96,15 @@ def _measure_quality(problem: Problem, solution: Solution) -> None:
     solution.room_changes = sum(len(rooms) - 1 for rooms in course_rooms.values())
 
 
-def _run_model(problem: Problem, mode: str, remaining: float) -> Solution | None:
+def _run_model(
+    problem: Problem,
+    mode: str,
+    remaining: float,
+    *,
+    metrics: list[SolveMetrics] | None = None,
+) -> Solution | None:
+    attempt = SolveMetrics(mode=mode, budget_seconds=remaining) if metrics is not None else None
+    started = monotonic() if attempt is not None else 0.0
     clingo = import_module("clingo")
     # Use --models=0 for both modes so Clingo searches for the optimal solution
     # (i.e. the room-preference minimisation in model.lp is actually honoured).
@@ -88,12 +115,20 @@ def _run_model(problem: Problem, mode: str, remaining: float) -> Solution | None
         [],
         problem.facts + f"\nmode({mode}).\n" + MODEL_PATH.read_text(encoding="utf-8"),
     )
+    grounding_started = monotonic() if attempt is not None else 0.0
     ctl.ground([("base", [])])
+    if attempt is not None:
+        attempt.grounding_seconds = monotonic() - grounding_started
 
     current: Solution | None = None
 
     def remember(model) -> None:
         nonlocal current
+        if attempt is not None:
+            elapsed = monotonic() - started
+            attempt.models_found += 1
+            if attempt.first_model_seconds is None:
+                attempt.first_model_seconds = elapsed
         atoms = model.symbols(shown=True)
         # placed(C,B,R,D,S): a B-block session of course C in room R at (D,S).
         assignments = [
@@ -121,13 +156,31 @@ def _run_model(problem: Problem, mode: str, remaining: float) -> Solution | None
         # Compare raw costs lexicographically, highest priority first.
         if current is None or candidate.score < current.score:
             current = candidate
+            if attempt is not None:
+                attempt.best_model_seconds = elapsed
 
     # wait/cancel is supported on the solve handle; never run unbounded.
+    solving_started = monotonic() if attempt is not None else 0.0
     with ctl.solve(on_model=remember, async_=True) as handle:
         finished = handle.wait(max(0.01, remaining))
         if not finished:
             handle.cancel()
         solve_result = handle.get()
+
+    if attempt is not None:
+        attempt.solving_seconds = monotonic() - solving_started
+        attempt.timed_out = not finished
+        attempt.optimality_proven = (
+            current is not None
+            and finished
+            and solve_result.exhausted
+            and not solve_result.interrupted
+        )
+        attempt.cost = list(current.score) if current is not None else None
+        program = ctl.statistics["problem"]["lp"]
+        attempt.ground_atoms = int(program["atoms"])
+        attempt.ground_rules = int(program["rules"])
+
     if current is not None:
         current.timed_out = not finished
         current.optimality_proven = (
@@ -136,10 +189,19 @@ def _run_model(problem: Problem, mode: str, remaining: float) -> Solution | None
             and not solve_result.interrupted
         )
         _measure_quality(problem, current)
+
+    if attempt is not None:
+        attempt.total_seconds = monotonic() - started
+        metrics.append(attempt)
+
     return current
 
 
-def solve(problem: Problem) -> Solution | None:
+def solve(
+    problem: Problem,
+    *,
+    metrics: list[SolveMetrics] | None = None,
+) -> Solution | None:
     if not problem.courses:
         return Solution([], set())
     deadline = monotonic() + SOLVER_BUDGET_SECONDS
@@ -155,10 +217,14 @@ def solve(problem: Problem) -> Solution | None:
         blocks > slots_per_group for blocks in group_blocks.values()
     )
     if not impossible_capacity:
-        strict = _run_model(problem, "strict", deadline - monotonic())
+        strict = _run_model(
+            problem, "strict", deadline - monotonic(), metrics=metrics
+        )
         if strict is not None and len(strict.scheduled_ids) == len(problem.courses):
             return strict
     # Partial model schedules whole courses only. It never drops isolated hours.
     if monotonic() >= deadline:
         return None
-    return _run_model(problem, "partial", deadline - monotonic())
+    return _run_model(
+        problem, "partial", deadline - monotonic(), metrics=metrics
+    )

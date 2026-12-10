@@ -56,7 +56,8 @@ function AvailabilitySkeleton() {
 }
 
 // KAN-58: working days × slot-config blocks; each block is available, unavailable or preferred.
-export default function AvailabilityGrid({ teacherId, onDirtyChange, onSaved }) {
+// KAN-73: `readOnly` while the availability window is closed (the API refuses changes).
+export default function AvailabilityGrid({ teacherId, onDirtyChange, onSaved, readOnly = false }) {
   const [days, setDays] = useState([]);
   const [saved, setSaved] = useState({});
   const [cells, setCellState] = useState({});
@@ -131,6 +132,7 @@ export default function AvailabilityGrid({ teacherId, onDirtyChange, onSaved }) 
   }
 
   function startDrag(event, dayIndex, slotIndex) {
+    if (readOnly) return;
     if (event.button > 0) return; // only the main button (or touch) starts a selection
     const from = { dayIndex, slotIndex };
     drag.current = from;
@@ -138,12 +140,14 @@ export default function AvailabilityGrid({ teacherId, onDirtyChange, onSaved }) 
   }
 
   function extendDrag(dayIndex, slotIndex) {
+    if (readOnly) return;
     if (!drag.current) return;
     select(drag.current, { dayIndex, slotIndex }, false);
   }
 
   // Keyboard: Enter or Space on a block (a click with detail 0) opens the menu for that block.
   function keyboardClick(event, dayIndex, slotIndex) {
+    if (readOnly) return;
     if (event.detail === 0) select({ dayIndex, slotIndex }, { dayIndex, slotIndex }, true);
   }
 
@@ -237,7 +241,7 @@ export default function AvailabilityGrid({ teacherId, onDirtyChange, onSaved }) 
               const key = cellKey(day.weekday, slot.index);
               const state = cells[key] ?? "available";
               return <td key={day.weekday}>
-                <button type="button" data-cell={`${dayIndex}-${slotIndex}`}
+                <button type="button" data-cell={`${dayIndex}-${slotIndex}`} disabled={readOnly}
                   className={`availability-cell availability-${state}${selected.has(key) ? " is-selected" : ""}`}
                   aria-label={`${day.name} ${slot.start}–${slot.end}: ${STATE_LABELS[state]}`}
                   onPointerDown={(event) => startDrag(event, dayIndex, slotIndex)}
@@ -253,7 +257,7 @@ export default function AvailabilityGrid({ teacherId, onDirtyChange, onSaved }) 
       </table>
     </div>}
 
-    {selection?.open && <div ref={menu} className="availability-menu" role="dialog"
+    {selection?.open && !readOnly && <div ref={menu} className="availability-menu" role="dialog"
       aria-label={`Mark ${selection.keys.length} ${selection.keys.length === 1 ? "block" : "blocks"}`}
       style={menuPosition ?? undefined}>
       <p className="availability-menu-title">
@@ -268,7 +272,10 @@ export default function AvailabilityGrid({ teacherId, onDirtyChange, onSaved }) 
 
     {message && <p className={`availability-message availability-message-${message.type}`}
       role={message.type === "error" ? "alert" : "status"}>{message.text}</p>}
-    {status === "ready" && <div className="availability-actions">
+    {status === "ready" && readOnly && <p className="availability-message" role="status">
+      The availability window is closed: your availability is read-only.
+    </p>}
+    {status === "ready" && !readOnly && <div className="availability-actions">
       {dirty && <span className="availability-dirty" role="status">Unsaved changes</span>}
       <button type="button" className="btn btn-outline-secondary btn-sm" disabled={!dirty || saving}
         onClick={() => update(saved)}>Discard changes</button>

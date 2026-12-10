@@ -205,16 +205,17 @@ def solve(
     if not problem.courses:
         return Solution([], set())
     deadline = monotonic() + SOLVER_BUDGET_SECONDS
-    slots_per_group = len(problem.slots)
     group_blocks: dict[int, int] = {}
     for c in problem.courses:
         group_blocks[c.semester_id] = group_blocks.get(
             c.semester_id, 0
         ) + problem.required_blocks(c)
 
-    # Prove impossibility early when a group requires more than its available slots.
+    # Prove impossibility early when a group requires more than its available
+    # slots (KAN-68: the grid minus the slots other sessions already use).
     impossible_capacity = any(
-        blocks > slots_per_group for blocks in group_blocks.values()
+        blocks > problem.group_capacity.get(semester_id, len(problem.slots))
+        for semester_id, blocks in group_blocks.items()
     )
     if not impossible_capacity:
         strict = _run_model(

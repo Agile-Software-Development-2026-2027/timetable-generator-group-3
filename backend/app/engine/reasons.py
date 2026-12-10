@@ -385,7 +385,11 @@ def unscheduled_course_reason(
         for semester_id, day, slot in problem.busy_groups
         if semester_id == course.semester_id
     }
-    group_grid_capacity = len(slots - externally_busy_group_slots)
+    # KAN-68: build_problem already leaves out the busy slots; hand-built
+    # problems without a value fall back to counting them here.
+    group_grid_capacity = problem.group_capacity.get(
+        course.semester_id, len(slots - externally_busy_group_slots)
+    )
     if semester_required > group_grid_capacity:
         return _reason(
             "Grid capacity",

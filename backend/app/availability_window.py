@@ -42,11 +42,16 @@ class WindowInput(BaseModel):
         return self
 
 
+WindowState = Literal["upcoming", "open", "closed"]
+
+
 class WindowView(BaseModel):
     degree_id: int
     opens_at: datetime
     closes_at: datetime
     is_open: bool
+    # Computed with the server's clock, so a skewed browser clock cannot disagree.
+    state: WindowState
 
 
 class TeacherStatus(BaseModel):
@@ -68,15 +73,17 @@ class SubmissionStatus(BaseModel):
 class TeacherWindowView(BaseModel):
     """What a teacher's /my-schedule banner needs."""
     is_open: bool
+    state: Literal["none", "upcoming", "open", "closed"]
     opens_at: datetime | None
     closes_at: datetime | None
     submitted_at: datetime | None
 
 
 def window_view(window: AvailabilityWindow) -> WindowView:
-    opens_at, closes_at = utc(window.opens_at), utc(window.closes_at)
+    opens_at, closes_at, current = utc(window.opens_at), utc(window.closes_at), now()
+    state = "upcoming" if current < opens_at else "open" if current < closes_at else "closed"
     return WindowView(degree_id=window.degree_id, opens_at=opens_at, closes_at=closes_at,
-                      is_open=opens_at <= now() < closes_at)
+                      is_open=state == "open", state=state)
 
 
 def degree_teachers(session: Session, degree_id: int) -> list[Teacher]:
@@ -176,12 +183,16 @@ def submission_status(session: Database, director: Director, degree_id: DegreeId
 @router.get("/teachers/{teacher_id}/availability/window", response_model=TeacherWindowView)
 def teacher_window(teacher_id: int, session: Database, user: SignedIn) -> TeacherWindowView:
     teacher = _own_teacher(user, teacher_id, session)
+    # Show the open window first, then the next one to open, then the last one that closed.
+    order = {"open": 0, "upcoming": 1, "closed": 2}
     views = sorted((window_view(w) for w in teacher_windows(session, teacher_id)),
-                   key=lambda view: (not view.is_open, view.closes_at))
+                   key=lambda view: (order[view.state], view.opens_at.timestamp()
+                                     if view.state != "closed" else -view.closes_at.timestamp()))
     current = views[0] if views else None
     submitted = teacher.availability_submitted_at
     return TeacherWindowView(
         is_open=bool(current and current.is_open),
+        state=current.state if current else "none",
         opens_at=current.opens_at if current else None,
         closes_at=current.closes_at if current else None,
         submitted_at=utc(submitted) if submitted else None,

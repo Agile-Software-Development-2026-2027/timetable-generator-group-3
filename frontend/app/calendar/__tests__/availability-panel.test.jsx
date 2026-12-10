@@ -49,6 +49,9 @@ describe("availability window helpers", () => {
     expect(windowState(window_, new Date("2026-12-05T00:00:00Z"))).toBe("open");
     expect(windowState({ ...window_, is_open: false }, new Date("2026-12-20T00:00:00Z"))).toBe("closed");
     expect(progressLabel({ submitted: 12, total: 18 })).toBe("12 / 18 teachers submitted");
+    // The server's state wins over a skewed browser clock.
+    expect(windowState({ ...window_, is_open: false, state: "upcoming" }, new Date("2026-12-20T00:00:00Z")))
+      .toBe("upcoming");
   });
 });
 

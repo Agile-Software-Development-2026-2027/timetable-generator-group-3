@@ -11,7 +11,6 @@ from app.engine.reasons import unscheduled_course_reason
 from app.engine.validation import InvalidScheduleError, validate_solution
 from app.models import (
     Course,
-    CourseMeeting,
     Degree,
     Room,
     ScheduleSession,
@@ -43,8 +42,8 @@ def workload_setup(session, course):
     room = Room(code="WL1", capacity=100)
 
     course.weekly_hours = 2
-    course.meetings = [CourseMeeting(duration_minutes=120)]
-    
+    course.session_duration_minutes = 60
+
     session.add_all([config, teacher, room])
     session.commit()
 
@@ -87,7 +86,7 @@ def teaching_blocks(problem, solution):
             assignment.course_id,
             assignment.day,
             assignment.slot,
-            assignment.duration_blocks,
+            assignment.blocks,
         )
     }
 
@@ -198,10 +197,10 @@ def test_daily_limit_distributes_teaching(session, workload_setup):
 def test_daily_limit_counts_multiblock_sessions(session, workload_setup):
     teacher, course, config, _ = workload_setup
 
-    config.block_minutes = 60
+    config.block_minutes = 30
     course.weekly_hours = 2
-    course.meetings = [CourseMeeting(duration_minutes=120)]
-    
+    course.session_duration_minutes = 120
+
     configure(session, teacher, max_hours_per_day=1)
 
     problem = build(session, course)
@@ -286,7 +285,7 @@ def test_consecutive_limit_rejects_oversized_session(
     session, workload_setup
 ):
     teacher, course, _, _ = workload_setup
-    course.meetings = [CourseMeeting(duration_minutes=120)]
+    course.session_duration_minutes = 120
 
     configure(session, teacher, max_consecutive_hours=1)
 
@@ -453,6 +452,7 @@ def add_external_course(session, teacher, room, periods):
         semester_id=semester.id,
         weekly_hours=len(periods),
         enrolled_students=20,
+        session_duration_minutes=60,
         teachers=[teacher],
     )
 
@@ -479,9 +479,9 @@ def add_shared_course(session, course, teacher):
         degree_id=course.degree_id,
         year_id=course.year_id,
         semester_id=course.semester_id,
-        weekly_hours=2,
-        meetings=[CourseMeeting(duration_minutes=120)],
+        weekly_hours=1,
         enrolled_students=20,
+        session_duration_minutes=60,
         teachers=[teacher],
     )
 
@@ -538,7 +538,7 @@ def test_external_teaching_counts_toward_consecutive_limit(
     teacher, course, config, room = workload_setup
     config.working_days = "[0]"
     config.end_time = time(12)
-    course.meetings = [CourseMeeting(duration_minutes=120)]
+    course.session_duration_minutes = 120
 
     add_external_course(
         session, teacher, room, [(0, 9, 10)]
@@ -703,7 +703,8 @@ def test_validator_counts_external_teaching(
 
     solution = Solution(
         [
-            Assignment(course.id, 1, room.id, 0, 1, 2),
+            Assignment(course.id, room.id, 0, 1, blocks=1),
+            Assignment(course.id, room.id, 0, 2, blocks=1),
         ],
         {course.id},
     )
@@ -716,22 +717,21 @@ def test_validator_counts_workload_across_courses(
     session, workload_setup
 ):
     teacher, course, _, room = workload_setup
-    course.weekly_hours = 2
-    course.meetings = [CourseMeeting(duration_minutes=120)]
+    course.weekly_hours = 1
     other = add_shared_course(session, course, teacher)
 
-    configure(session, teacher, max_consecutive_hours=3)
+    configure(session, teacher, max_consecutive_hours=1)
 
     problem = build(session, course)
 
     solution = Solution(
         [
-            Assignment(course.id, 1, room.id, 0, 0, 2),
-            Assignment(other.id, 1, room.id, 0, 2, 2),
+            Assignment(course.id, room.id, 0, 0, blocks=1),
+            Assignment(other.id, room.id, 0, 1, blocks=1),
         ],
         {course.id, other.id},
     )
-    
+
     with pytest.raises(InvalidScheduleError, match="maximum consecutive"):
         validate_solution(problem, solution)
 

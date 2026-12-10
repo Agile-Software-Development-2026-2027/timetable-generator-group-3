@@ -12,11 +12,17 @@ JSON files in `data/` describe academic structures, courses, teachers and rooms.
 | Mathematics | 19 | 6 | 3 |
 | Software Engineering | 18 | 6 | 3 |
 | Physics | 20 | 6 | 3 |
-| Computer Engineering | 18 | 6 | 7 |
+| Computer Engineering | 18 | 6 | 8 |
 | Economics | 19 | 8 | 4 |
 | Electronic Engineering | 19 | 6 | 7 |
 
-Rooms can be shared across degrees without duplication. Datasets reference existing rooms by code when their attributes match.
+The seven datasets contain 127 courses, 53 unique teachers and 20 unique rooms. On the default 30-minute grid, they represent 250 weekly sessions.
+
+Rooms can be shared across degrees without duplication. Datasets reference existing rooms by code, and matching room definitions are reused.
+
+Computer Engineering introduces `DEMO-LAB-70`, a synthetic 70-seat computer laboratory. It provides sufficient capacity for larger practical classes and is not a verified UniCal facility.
+
+Two demonstration lecturers are shared between Mathematics and Economics.
 
 ## Usage
 
@@ -36,12 +42,16 @@ Create another JSON file under `app/seed/data/` using `ai_cs.json` as a template
 
 Include:
 - All academic years and semesters.
-- Courses with weekly hours and session durations.
+- Courses with weekly hours and `session_duration_minutes`.
 - Expected student enrollments.
 - Teacher identifiers and room references.
 - `requires_computers` where applicable.
 
 Run `--file` for that dataset or `--all` for every dataset; no Python changes are needed for a new JSON dataset.
+
+Datasets referencing existing rooms require those rooms to be loaded first. The `--all` option loads files alphabetically, starting with `ai_cs.json`.
+
+Following KAN-78, `session_duration_minutes` specifies the maximum session duration. For example, five weekly hours with a maximum of 180 minutes produce one three-hour and one two-hour session on the default 30-minute grid. The maximum duration must be compatible with the configured grid.
 
 A course may set `"requires_computers": true` so it is only scheduled in rooms
 with `has_computers` (KAN-65). The field is optional; without it a new course

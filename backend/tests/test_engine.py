@@ -24,131 +24,51 @@ def _one_block_sessions(facts):
 
 
 def make_problem(facts, ids_hours, slots, rooms=(1,)):
-    courses = []
-    meeting_facts = []
+    courses = [SimpleNamespace(id=i, semester_id=1, weekly_hours=h)
+               for i, h in ids_hours]
+    return Problem(courses=courses, rooms=list(rooms),
+                   slots={(0, s): (None, None) for s in range(slots)},
+                   facts=_one_block_sessions(facts), group_capacity={1: slots})
 
-    for course_id, hours in ids_hours:
-        if hours == 2:
-            durations = [120]
-        elif hours == 3:
-            durations = [180]
-        elif hours == 4:
-            durations = [120, 120]
-        elif hours == 5:
-            durations = [120, 180]
-        elif hours == 6:
-            durations = [180, 180]
-        else:
-            raise ValueError(f"Unsupported weekly hours: {hours}")
 
-        meetings = []
-
-        for index, duration in enumerate(durations, start=1):
-            meetings.append(
-                SimpleNamespace(duration_minutes=duration)
-            )
-            meeting_facts.append(
-                f"meeting({course_id},{index},{duration // 60})."
-            )
-
-        courses.append(
-            SimpleNamespace(
-                id=course_id,
-                semester_id=1,
-                weekly_hours=hours,
-                meetings=meetings,
-            )
-        )
-
-    facts = facts + "\n" + "\n".join(meeting_facts)
-
+def make_block_problem(facts, courses, slots_per_day, days=1, rooms=(1,)):
+    """Problem with explicit (course_id, sessions, blocks) for KAN-52 tests."""
+    course_objects = [SimpleNamespace(id=i, semester_id=1, weekly_hours=n * b)
+                      for i, n, b in courses]
+    slot_map = {(d, s): (None, None) for d in range(days) for s in range(slots_per_day)}
+    lines = [facts]
+    lines.extend(f"slot({d},{s})." for d, s in slot_map)
+    for course_id, sessions, blocks in courses:
+        lines.append(f"course({course_id},{sessions * blocks}). "
+                     f"sessions({course_id},{sessions}). duration({course_id},{blocks}).")
+        lines.extend(f"start_ok({course_id},{d},{s})."
+                     for d, s in slot_map if s + blocks <= slots_per_day)
     return Problem(
-        courses=courses,
-        rooms=list(rooms),
-        slots={
-            (day, s): (None, None)
-            for day in {
-                int(value)
-                for value in re.findall(r"slot\((\d+),", facts)
-            }
-            for s in range(slots)
-        },
-        facts=facts,
-        group_capacity={1: slots},
+        courses=course_objects, rooms=list(rooms), slots=slot_map,
+        facts="\n".join(lines), group_capacity={1: len(slot_map)},
+        session_blocks={i: b for i, _, b in courses},
+        sessions_per_week={i: n for i, n, _ in courses},
     )
 
-
-def make_block_problem(facts, meetings, slots_per_day, rooms=(1,)):
-    courses = []
-    meeting_facts = []
-    session_parts = {}
-    course_facts = []
-    slot_facts = []
-
-    for course_id, meeting_count, duration_blocks in meetings:
-        durations = [duration_blocks * 60] * meeting_count
-        course_meetings = [
-            SimpleNamespace(duration_minutes=duration)
-            for duration in durations
-        ]
-
-        weekly_hours = meeting_count * duration_blocks
-
-        courses.append(
-            SimpleNamespace(
-                id=course_id,
-                semester_id=1,
-                weekly_hours=weekly_hours,
-                meetings=course_meetings,
-            )
-        )
-
-        session_parts[course_id] = [duration_blocks] * meeting_count
-        course_facts.append(f"course({course_id},{weekly_hours}).")
-
-        for index in range(1, meeting_count + 1):
-            meeting_facts.append(
-                f"meeting({course_id},{index},{duration_blocks})."
-            )
-
-    for slot in range(slots_per_day):
-        slot_facts.append(f"slot(0,{slot}).")
-
-    all_facts = "\n".join(
-        [facts, *course_facts, *meeting_facts, *slot_facts]
-    )
-
-    return Problem(
-        courses=courses,
-        rooms=list(rooms),
-        slots={
-            (0, slot): (None, None)
-            for slot in range(slots_per_day)
-        },
-        facts=all_facts,
-        group_capacity={1: slots_per_day},
-        session_parts=session_parts,
-    )
-    
 
 def test_model_schedules_exact_blocks_and_eligible_rooms():
     facts = """
-    course(1,2). course(2,2).
+    course(1,2). course(2,1).
     students(1,80). students(2,20).
     requires_projector(1). requires_lab(2).
     room(1,100). has_projector(1).
     room(2,40). is_lab(2).
     group(1,1). group(2,1).
-    slot(0,0). slot(0,1). slot(0,2). slot(0,3).
+    slot(0,0). slot(0,1). slot(0,2).
     """
-    result = solve(make_problem(facts, [(1,2),(2,2)], 4, rooms=(1,2)))
+    result = solve(make_problem(facts, [(1,2),(2,1)], 3, rooms=(1,2)))
     assert result is not None
-    assert len(result.assignments) == 2
+    assert len(result.assignments) == 3
     assert result.scheduled_ids == {1,2}
     assert {a.room_id for a in result.assignments if a.course_id == 1} == {1}
     assert {a.room_id for a in result.assignments if a.course_id == 2} == {2}
-    assert len({(a.day,a.slot) for a in result.assignments}) == 2
-    
+    assert len({(a.day,a.slot) for a in result.assignments}) == 3
+
 
 def test_insufficient_group_slots_produces_complete_course_partial():
     facts = """
@@ -160,36 +80,36 @@ def test_insufficient_group_slots_produces_complete_course_partial():
     result = solve(make_problem(facts, [(1,2),(2,2)], 3))
     assert result is not None
     assert len(result.scheduled_ids) == 1
-    assert len(result.assignments) == 1
+    assert len(result.assignments) == 2
 
 
 def test_fixed_room_reservation_is_respected():
     facts = """
-    course(1,2). students(1,20). group(1,1).
-    room(1,40).
-    slot(0,0). slot(0,1). slot(0,2).
+    course(1,1). students(1,20). group(1,1).
+    room(1,40). slot(0,0). slot(0,1).
     busy_room(1,0,0).
     """
-    result = solve(make_problem(facts, [(1,2)], 3))
+    result = solve(make_problem(facts, [(1,1)], 2))
     assert result is not None
     assert len(result.assignments) == 1
     assert result.assignments[0].slot == 1
-    
+
 
 # KAN-53: Separate rooms require a free travel slot for the same student group.
 def test_room_transition_blocks_back_to_back_different_rooms():
     facts = """
-    course(1,2). course(2,2).
+    course(1,1). course(2,1).
     students(1,20). students(2,20).
     group(1,1). group(2,1).
     room(1,40). is_lab(1).
     room(2,40). has_projector(2).
     requires_lab(1). requires_projector(2).
-    slot(0,0). slot(0,1). slot(0,2). slot(0,3).
+    slot(0,0). slot(0,1).
     buffer_slots(1).
     """
-    result = solve(make_problem(facts, [(1,2), (2,2)], 4, rooms=(1,2)))
+    result = solve(make_problem(facts, [(1,1), (2,1)], 2, rooms=(1,2)))
 
+    # Both courses cannot be scheduled without an intervening free slot.
     assert result is not None
     assert len(result.scheduled_ids) == 1
 
@@ -197,49 +117,47 @@ def test_room_transition_blocks_back_to_back_different_rooms():
 # KAN-53: Consecutive classes in the same room require no travel buffer.
 def test_room_transition_allows_back_to_back_same_room():
     facts = """
-    course(1,2). course(2,2).
+    course(1,1). course(2,1).
     students(1,20). students(2,20).
     group(1,1). group(2,1).
     room(1,40).
-    slot(0,0). slot(0,1). slot(0,2). slot(0,3).
+    slot(0,0). slot(0,1).
     buffer_slots(1).
     """
-    result = solve(make_problem(facts, [(1,2), (2,2)], 4))
+    result = solve(make_problem(facts, [(1,1), (2,1)], 2))
 
     assert result is not None
     assert result.scheduled_ids == {1,2}
-    assert len(result.assignments) == 2
-    assert {a.slot for a in result.assignments} == {0,2}
+    assert {a.slot for a in result.assignments} == {0,1}
     assert {a.room_id for a in result.assignments} == {1}
-    
+
 
 # KAN-53: One complete free slot permits a change between different rooms.
 def test_room_transition_allows_gap_between_different_rooms():
     facts = """
-    course(1,2). course(2,2).
+    course(1,1). course(2,1).
     students(1,20). students(2,20).
     group(1,1). group(2,1).
     room(1,40). is_lab(1).
     room(2,40). has_projector(2).
     requires_lab(1). requires_projector(2).
-    slot(0,0). slot(0,1). slot(0,2). slot(0,3). slot(0,4).
+    slot(0,0). slot(0,1). slot(0,2).
     buffer_slots(1).
     """
-    result = solve(make_problem(facts, [(1,2), (2,2)], 5, rooms=(1,2)))
+    result = solve(make_problem(facts, [(1,1), (2,1)], 3, rooms=(1,2)))
 
     assert result is not None
     assert result.scheduled_ids == {1,2}
-    assert len(result.assignments) == 2
     assert {a.room_id for a in result.assignments} == {1,2}
 
     slots = sorted(a.slot for a in result.assignments)
-    assert slots == [0,3]
-    
+    assert slots == [0,2]
+
 
 # KAN-53: Travel buffers apply only to the same student group.
 def test_room_transition_allows_different_groups():
     facts = """
-    course(1,2). course(2,2).
+    course(1,1). course(2,1).
     students(1,20). students(2,20).
     group(1,1). group(2,2).
     room(1,40). is_lab(1).
@@ -248,30 +166,28 @@ def test_room_transition_allows_different_groups():
     slot(0,0). slot(0,1).
     buffer_slots(1).
     """
-    result = solve(make_problem(facts, [(1,2), (2,2)], 2, rooms=(1,2)))
+    result = solve(make_problem(facts, [(1,1), (2,1)], 2, rooms=(1,2)))
 
     assert result is not None
     assert result.scheduled_ids == {1, 2}
-    assert len(result.assignments) == 2
+
 
 # KAN-53: Room transitions on separate days require no buffer.
 def test_room_transition_allows_different_days():
     facts = """
-    course(1,2). course(2,2).
+    course(1,1). course(2,1).
     students(1,20). students(2,20).
     group(1,1). group(2,1).
     room(1,40). is_lab(1).
     room(2,40). has_projector(2).
     requires_lab(1). requires_projector(2).
-    slot(0,0). slot(0,1).
-    slot(1,0). slot(1,1).
+    slot(0,0). slot(1,0).
     buffer_slots(1).
     """
-    result = solve(make_problem(facts, [(1,2), (2,2)], 2, rooms=(1,2)))
+    result = solve(make_problem(facts, [(1,1), (2,1)], 2, rooms=(1,2)))
 
     assert result is not None
     assert result.scheduled_ids == {1, 2}
-    assert len(result.assignments) == 2
     assert {a.day for a in result.assignments} == {0, 1}
 
 

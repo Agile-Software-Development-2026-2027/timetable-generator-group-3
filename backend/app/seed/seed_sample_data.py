@@ -14,19 +14,11 @@ from sqlalchemy import inspect, select
 from sqlalchemy.orm import Session
 
 from app.database import SessionLocal, engine
-from app.models import Course, CourseMeeting, Degree, Room, Semester, Teacher, Year
+from app.models import Course, Degree, Room, Semester, Teacher, Year
+from app.slot_config import get_block_minutes
 
 DATA_DIR = Path(__file__).resolve().parent / "data"
-REQUIRED_TABLES = {
-    "degree",
-    "year",
-    "semester",
-    "course",
-    "course_meeting",
-    "teacher",
-    "course_teacher",
-    "room",
-}
+REQUIRED_TABLES = {"degree", "year", "semester", "course", "teacher", "course_teacher", "room"}
 
 def nonblank(value, label):
     if not isinstance(value, str) or not value.strip():
@@ -93,25 +85,16 @@ def validate(data):
             raise ValueError(f"Unknown year/semester for {course['name']}")
         for field in ("weekly_hours", "enrolled_students"):
             positive(course[field], f"{course['name']}: {field}")
-
-        meetings = course.get("meetings")
-        if not isinstance(meetings, list) or not meetings:
-            raise ValueError(f"{course['name']}: meetings must be a nonempty list")
-        
-        for duration in meetings:
-            if type(duration) is not int or duration not in (120, 180):
-                raise ValueError(
-                    f"{course['name']}: each meeting must be 120 or 180 minutes"
-                )
-        
-        if sum(meetings) != course["weekly_hours"] * 60:
-            raise ValueError(
-                f"{course['name']}: meeting durations must equal weekly_hours"
-            )
-
-        for field in ("requires_lab", "requires_computers"):
-            if type(course.get(field, False)) is not bool:
-                raise ValueError(f"{course['name']}: {field} must be boolean")
+        duration = course.get("session_duration_minutes", 60)
+        positive(duration, f"{course['name']}: session_duration_minutes")
+        # KAN-78: session duration is a maximum, not a fixed length.
+        # Weekly teaching hours may be split into shorter sessions.
+        # Grid compatibility is checked by validate_course_grid().
+        if type(course["requires_lab"]) is not bool:
+            raise ValueError(f"{course['name']}: requires_lab must be boolean")
+        # Optional, so existing datasets keep working (KAN-65).
+        if type(course.get("requires_computers", False)) is not bool:
+            raise ValueError(f"{course['name']}: requires_computers must be boolean")
         assigned = course["teacher_ids"]
         if not assigned:
             raise ValueError(f"{course['name']} has no teachers")
@@ -158,8 +141,22 @@ def room_differences(session: Session, data: dict) -> list[dict]:
     return differences
 
 
+
+def validate_course_grid(session: Session, data: dict):
+    block_minutes = get_block_minutes(session)
+
+    for course in data["courses"]:
+        duration = course.get("session_duration_minutes", 60)
+        if duration % block_minutes != 0:
+            raise ValueError(
+                f"{course['name']}: session duration must be a "
+                f"multiple of the {block_minutes}-minute grid block"
+            )
+
+
 def load_dataset(session: Session, data: dict, *, reuse_existing_rooms: bool = False):
     """Insert or reuse one validated degree and its related records."""
+    validate_course_grid(session, data)
     degree = get_or_create(session, Degree, {"name": data["degree"]["name"]})
     slots = {}
     for year_data in data["years"]:
@@ -196,14 +193,6 @@ def load_dataset(session: Session, data: dict, *, reuse_existing_rooms: bool = F
         ):
             raise ValueError(f"No sufficiently equipped computer lab for {item['name']}")
 
-        if item.get("requires_computers", False) and not session.scalar(
-            select(Room.id).where(
-                Room.has_computers.is_(True),
-                Room.capacity >= item["enrolled_students"]
-            ).limit(1)
-        ):
-            raise ValueError(f"No computer-equipped room for {item['name']}")
-
     teachers = {}
     for teacher in data["teachers"]:
         teachers[teacher["identifier"]] = get_or_create(
@@ -212,27 +201,16 @@ def load_dataset(session: Session, data: dict, *, reuse_existing_rooms: bool = F
 
     for item in data["courses"]:
         year, semester = slots[(item["year"], item["semester"])]
-        values = {
-            "degree_id": degree.id,
-            "year_id": year.id,
-            "weekly_hours": item["weekly_hours"],
-            "enrolled_students": item["enrolled_students"],
-            "requires_lab": item["requires_lab"],
-        }
+        values = {"degree_id": degree.id, "year_id": year.id,
+                  "weekly_hours": item["weekly_hours"],
+                  "session_duration_minutes": item.get("session_duration_minutes", 60),
+                  "enrolled_students": item["enrolled_students"],
+                  "requires_lab": item["requires_lab"]}
+        # Only set when the dataset says so: a re-import of a file without it must
+        # not clash with a course whose requirement was set in the app.
         if "requires_computers" in item:
             values["requires_computers"] = item["requires_computers"]
         course = get_or_create(session, Course, {"semester_id": semester.id, "name": item["name"]}, values)
-        existing_meetings = [m.duration_minutes for m in course.meetings]
-        if existing_meetings and existing_meetings != item["meetings"]:
-            raise ValueError(
-                f"Existing meetings conflict with dataset for course {item['name']}"
-            )
-        
-        if not existing_meetings:
-            course.meetings.extend(
-                CourseMeeting(duration_minutes=duration)
-                for duration in item["meetings"]
-            )
         assigned = {t.identifier for t in course.teachers}
         for identifier in item["teacher_ids"]:
             if identifier not in assigned:

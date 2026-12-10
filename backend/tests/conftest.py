@@ -146,6 +146,7 @@ def auth_client(client, session, make_token):
 
 @pytest.fixture()
 def director_client(auth_client):
+    """A director account with no degrees yet; tests assign the ones it manages (KAN-60)."""
     return auth_client("director")
 
 
@@ -163,10 +164,6 @@ def course(session):
         semester_id=semester.id,
         weekly_hours=4,
         enrolled_students=80,
-        meetings=[
-            models.CourseMeeting(duration_minutes=120),
-            models.CourseMeeting(duration_minutes=120),
-        ],
     )
     session.add(course)
     session.commit()
@@ -181,13 +178,11 @@ def manage_degrees(session, api, *degree_ids):
 
 
 @pytest.fixture()
-def legacy_director_client(client, session, make_token, course):
+def legacy_director_client(client, session, make_token):
     """Authenticate existing timetable tests as a director."""
     user = AppUser(id=uuid.uuid4(), role="director")
-    user.degrees = [session.get(Degree, course.degree_id)]
     session.add(user)
     session.commit()
     client.headers["Authorization"] = f"Bearer {make_token(user.id)}"
     client.user_id = user.id
     return client
-    

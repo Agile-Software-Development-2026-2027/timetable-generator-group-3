@@ -144,19 +144,12 @@ def generate_timetable(payload: GenerateInput, session: Database, director: Dire
         scoped_ids = [c.id for c in problem.courses]
         session.execute(delete(ScheduleSession).where(ScheduleSession.course_id.in_(scoped_ids)))
         for a in solution.assignments:
-            start = problem.slots[(a.day, a.slot)][0]
-            last_slot = a.slot + a.duration_blocks - 1
-            end = problem.slots[(a.day, last_slot)][1]
-        
-            session.add(
-                ScheduleSession(
-                    course_id=a.course_id,
-                    room_id=a.room_id,
-                    weekday=a.day,
-                    start_time=start,
-                    end_time=end,
-                )
-            )
+            # KAN-52: a session runs from its first block's start to its last block's end.
+            covered = problem.covered_slots(a.course_id, a.day, a.slot, a.blocks)
+            start = problem.slots[covered[0]][0]
+            end = problem.slots[covered[-1]][1]
+            session.add(ScheduleSession(course_id=a.course_id, room_id=a.room_id,
+                                        weekday=a.day, start_time=start, end_time=end))
         session.commit()
         return GenerateResult(
             status="partial" if missing else "ok",

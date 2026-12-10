@@ -4,14 +4,13 @@ import pytest
 from sqlalchemy import inspect
 from sqlalchemy.exc import IntegrityError
 
-from app.models import AppUser, Course, CourseMeeting, Degree, Room, Semester, Teacher, Year
+from app.models import AppUser, Course, Degree, Room, Semester, Teacher, Year
 
 EXPECTED_TABLES = {
     "degree",
     "year",
     "semester",
     "course",
-    "course_meeting",
     "teacher",
     "room",
     "course_teacher",
@@ -53,10 +52,6 @@ def _make_course(session, **overrides):
         weekly_hours=overrides.get("weekly_hours", 4),
         enrolled_students=overrides.get("enrolled_students", 60),
         requires_lab=overrides.get("requires_lab", False),
-        meetings=[
-            CourseMeeting(duration_minutes=120),
-            CourseMeeting(duration_minutes=120),
-        ],
     )
     session.add(course)
     return course

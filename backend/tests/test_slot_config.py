@@ -53,18 +53,18 @@ def test_update_deduplicates_and_sorts_days(director_client):
     assert r.json()["working_days"] == [0, 2, 4]
 
 
-def test_update_block_minutes(client):
-    r = put(client, block_minutes=60)
+def test_update_block_minutes(director_client):
+    r = put(director_client, block_minutes=90)
     assert r.status_code == 200
-    assert r.json()["block_minutes"] == 60
-    assert r.json()["blocks_per_day"] == 9
+    assert r.json()["block_minutes"] == 90
+    assert r.json()["blocks_per_day"] == 6
 
 
-def test_update_persists_across_requests(client):
-    put(client, block_minutes=60)
-    r = client.get("/slot-config")
-    assert r.json()["block_minutes"] == 60
-    
+def test_update_persists_across_requests(director_client):
+    put(director_client, block_minutes=30)
+    r = director_client.get("/slot-config")
+    assert r.json()["block_minutes"] == 30
+
 
 def test_blocks_per_day_calculated_correctly(director_client):
     r = put(director_client, start_time="08:00:00", end_time="20:00:00", block_minutes=60)
@@ -87,7 +87,7 @@ def test_equal_start_and_end_is_rejected(director_client):
 def test_zero_block_minutes_is_rejected(director_client):
     r = put(director_client, block_minutes=0)
     assert r.status_code == 422
-    assert "exactly 60 minutes" in r.text.lower()
+    assert "zero" in r.text.lower() or "greater" in r.text.lower()
 
 
 def test_negative_block_minutes_is_rejected(director_client):
@@ -106,8 +106,8 @@ def test_invalid_weekday_value_is_rejected(director_client):
     assert r.status_code == 422
 
 
-def test_block_longer_than_range_is_rejected(client):
-    r = put(client, start_time="09:00:00", end_time="09:30:00", block_minutes=60)
+def test_block_longer_than_range_is_rejected(director_client):
+    r = put(director_client, start_time="09:00:00", end_time="10:00:00", block_minutes=90)
     assert r.status_code == 422
 
 

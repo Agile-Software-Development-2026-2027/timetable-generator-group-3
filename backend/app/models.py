@@ -141,10 +141,6 @@ class Course(Base):
         server_default="60"
     )
     enrolled_students: Mapped[int] = mapped_column(Integer, nullable=False)
-    
-    requires_computers: Mapped[bool] = mapped_column(
-        Boolean, nullable=False, default=False, server_default="0"
-    )
 
     requires_lab: Mapped[bool] = mapped_column(
         Boolean, nullable=False, default=False, server_default="0"
@@ -152,11 +148,9 @@ class Course(Base):
     requires_projector: Mapped[bool] = mapped_column(
         Boolean, nullable=False, default=False, server_default="0"
     )
-    
-    meetings: Mapped[list["CourseMeeting"]] = relationship(
-        back_populates="course",
-        cascade="all, delete-orphan",
-        order_by="CourseMeeting.id",
+    # KAN-65: practical courses that may only use rooms with computers.
+    requires_computers: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False, server_default="0"
     )
 
     semester: Mapped["Semester"] = relationship(back_populates="courses")
@@ -178,25 +172,6 @@ class Course(Base):
             "enrolled_students > 0", name="ck_course_enrolled_students_positive"
         ),
         CheckConstraint("length(trim(name)) > 0", name="ck_course_name_not_empty"),
-    )
-
-class CourseMeeting(Base):
-    __tablename__ = "course_meeting"
-
-    id: Mapped[int] = mapped_column(Integer, primary_key=True)
-    course_id: Mapped[int] = mapped_column(
-        ForeignKey("course.id", ondelete="CASCADE"),
-        nullable=False,
-    )
-    duration_minutes: Mapped[int] = mapped_column(Integer, nullable=False)
-
-    course: Mapped["Course"] = relationship(back_populates="meetings")
-
-    __table_args__ = (
-        CheckConstraint(
-            "duration_minutes IN (120, 180)",
-            name="ck_course_meeting_duration",
-        ),
     )
 
 

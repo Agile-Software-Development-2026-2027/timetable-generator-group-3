@@ -98,44 +98,84 @@ def _minute(t: time) -> int:
     return t.hour * 60 + t.minute
 
 
-def start_slots(slots, blocks):
-    return [
-        (day, index)
-        for day, index in sorted(slots)
-        if all(
-            (day, index + offset) in slots
-            and (
-                offset == 0
-                or slots[(day, index + offset - 1)][1]
-                == slots[(day, index + offset)][0]
-            )
-            for offset in range(blocks)
-        )
-    ]
-    
+def _ceil_div(a: int, b: int) -> int:
+    return -(-a // b)
+
+
+def session_lengths(course, block_minutes: int) -> list[int]:
+    """KAN-78: blocks of each weekly session of a course, longest first.
+
+    `session_duration_minutes` is the longest a session may last (falls back
+    to 60 minutes). The weekly hours are split evenly into the fewest sessions
+    that don't exceed it: with a 3-hour maximum, 5 h is 3 + 2, 4 h is 2 + 2 and
+    11 h is 3 + 3 + 3 + 2. When the length divides the weekly hours, every
+    session has that length (the KAN-52 behaviour). Lengths round up to whole
+    blocks, so a course never gets less time than requested.
+    """
+    longest = getattr(course, "session_duration_minutes", None) or DEFAULT_SESSION_MINUTES
+    # Split in whole hours when the grid allows it (classes are 2 h + 3 h, not
+    # 2.5 h + 2.5 h), else in whole blocks, else in whole sessions; each part
+    # is then rounded up to whole blocks.
+    if longest % 60 == 0 and 60 % block_minutes == 0:
+        unit = 60
+    elif longest % block_minutes == 0:
+        unit = block_minutes
+    else:
+        unit = longest
+    total_units = max(1, _ceil_div(course.weekly_hours * 60, unit))
+    max_units = max(1, longest // unit)
+    count = _ceil_div(total_units, max_units)
+    base, extra = divmod(total_units, count)
+    units = [base + 1] * extra + [base] * (count - extra)
+    return [max(1, _ceil_div(size * unit, block_minutes)) for size in units]
+
+
+def session_shape(course, block_minutes: int) -> tuple[int, int]:
+    """Return (blocks of the longest session, sessions per week) for a course."""
+    lengths = session_lengths(course, block_minutes)
+    return max(lengths), len(lengths)
+
+
+def start_slots(
+    slots: dict[tuple[int, int], tuple[time, time]], blocks: int
+) -> list[tuple[int, int]]:
+    """Slots where a session of `blocks` consecutive blocks can start.
+
+    Every block S..S+blocks-1 must exist on the same day and each one must
+    begin exactly when the previous one ends, so a session never runs past
+    the end of the day or across a gap in the grid.
+    """
+    starts: list[tuple[int, int]] = []
+    for day, index in sorted(slots):
+        fits = True
+        for offset in range(1, blocks):
+            current = slots.get((day, index + offset))
+            previous = slots[(day, index + offset - 1)]
+            if current is None or current[0] != previous[1]:
+                fits = False
+                break
+        if fits:
+            starts.append((day, index))
+    return starts
+
 
 def availability_slots(
     entries: list[TeacherAvailability],
     slots: dict[tuple[int, int], tuple[time, time]],
 ) -> tuple[set[tuple[int, int, int]], set[tuple[int, int, int]]]:
-    """Map teacher availability ranges to the grid slots they overlap."""
+    """KAN-57: map availability ranges to the grid slots they overlap.
+
+    Returns (unavailable, preferred) sets of (teacher_id, day, slot). Shared with
+    workload limits (KAN-72), which build on the same table and facts.
+    """
     unavailable: set[tuple[int, int, int]] = set()
     preferred: set[tuple[int, int, int]] = set()
-
     for entry in entries:
-        target = (
-            unavailable
-            if entry.availability_type == "unavailable"
-            else preferred
-        )
+        target = unavailable if entry.availability_type == "unavailable" else preferred
         for (day, index), (start, end) in slots.items():
-            if (
-                day == entry.weekday
-                and _minute(entry.start_time) < _minute(end)
-                and _minute(entry.end_time) > _minute(start)
-            ):
+            if day == entry.weekday and _minute(entry.start_time) < _minute(end) \
+                    and _minute(entry.end_time) > _minute(start):
                 target.add((entry.teacher_id, day, index))
-
     return unavailable, preferred
 
 
@@ -207,6 +247,7 @@ def workload_facts(
 
     return lines
 
+
 def lock_timetable_rooms(session: Session) -> None:
     """Serialize timetable generation and manual edits in PostgreSQL.
 
@@ -216,19 +257,23 @@ def lock_timetable_rooms(session: Session) -> None:
     session.scalars(
         select(Room).order_by(Room.id).with_for_update()
     ).all()
-    
+
 
 def build_problem(
     session: Session,
     degree_id: int,
     semester_id: int | None,
+    *,
     manual_edit: bool = False,
     exclude_session_id: int | None = None,
 ) -> Problem:
-    query = select(Course).options(
-        selectinload(Course.teachers),
-        selectinload(Course.meetings),
-    ).where(
+    """Build scheduling facts for generation or manual session validation.
+
+    Generation replaces sessions belonging to the selected courses.
+    Manual editing preserves existing sessions and excludes only the
+    session being updated.
+    """
+    query = select(Course).options(selectinload(Course.teachers)).where(
         Course.degree_id == degree_id
     ).order_by(Course.id)
     if semester_id is not None:
@@ -259,9 +304,7 @@ def build_problem(
     lengths_in_use: set[int] = set()
     for c in courses:
         # KAN-52/KAN-78: part(C,B,N) — N weekly sessions of B consecutive blocks.
-        parts = [     
-            meeting.duration_minutes // config.block_minutes
-            for meeting in c.meetings ]
+        parts = session_lengths(c, config.block_minutes)
         session_parts[c.id] = parts
         lengths_in_use.update(parts)
         lines.extend((
@@ -269,28 +312,21 @@ def build_problem(
             f"students({c.id},{c.enrolled_students}).",
             f"group({c.id},{c.semester_id}).",
         ))
-
-        for index, meeting in enumerate(c.meetings, start=1):
-            duration_blocks = meeting.duration_minutes // 60
-            lines.append(
-                f"meeting({c.id},{index},{duration_blocks})."
-            )
-
+        lines.extend(
+            f"part({c.id},{blocks},{parts.count(blocks)})." for blocks in sorted(set(parts))
+        )
         if c.requires_lab:
             lines.append(f"requires_lab({c.id}).")
-        if c.requires_computers:
-            lines.append(f"requires_computers({c.id}).")
         if c.requires_projector:
             lines.append(f"requires_projector({c.id}).")
-
+        if c.requires_computers:
+            lines.append(f"requires_computers({c.id}).")
         for teacher in c.teachers:
             lines.append(f"teaches({teacher.id},{c.id}).")
     for r in rooms:
         lines.append(f"room({r.id},{r.capacity}).")
         if r.is_lab:
             lines.append(f"is_lab({r.id}).")
-        if r.has_computers:
-            lines.append(f"has_computers({r.id}).")
         if r.has_projector:
             lines.append(f"has_projector({r.id}).")
         if r.has_computers:

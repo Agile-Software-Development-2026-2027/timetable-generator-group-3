@@ -55,7 +55,7 @@ def test_other_sessions_block_every_slot_they_cover():
     target = make_course(1, blocks=3)
     other = make_course(2, blocks=2)
     problem = make_problem([(target, 1, 3), (other, 1, 2)], slots=5)
-    solution = Solution([Assignment(2, 1, 1, 0, 1, 2)], {2})
+    solution = Solution([Assignment(2, 1, 0, 1)], {2})
 
     assert unscheduled_course_reason(problem, target, solution) == (
         "Session length: Not enough free periods of 3 consecutive slots for "
@@ -75,10 +75,7 @@ def test_room_transition_is_explained_for_multi_block_sessions():
         slots=6, rooms=2, buffer_slots=1,
         busy_rooms={(1, 0, 2), (1, 0, 3)},
     )
-    solution = Solution([
-        Assignment(2, 1, 1, 0, 0, 2),
-        Assignment(3, 1, 2, 0, 4, 2),
-    ], {2, 3})
+    solution = Solution([Assignment(2, 1, 0, 0), Assignment(3, 2, 0, 4)], {2, 3})
 
     assert unscheduled_course_reason(problem, target, solution) == (
         "Room transition: no slot leaves 15 minutes to change rooms."

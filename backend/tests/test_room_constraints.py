@@ -9,7 +9,7 @@ from types import SimpleNamespace
 
 from app.engine.facts import Problem
 from app.engine.reasons import unscheduled_course_reason
-from app.models import AppUser, Course, CourseMeeting, Degree, Room, Semester, Year
+from app.models import AppUser, Course, Degree, Room, Semester, Year
 
 
 # ---------------------------------------------------------------------------
@@ -19,12 +19,10 @@ from app.models import AppUser, Course, CourseMeeting, Degree, Room, Semester, Y
 def _make_course(session, *, degree, year, semester, **kwargs):
     defaults = dict(
         name="Test Course",
-        weekly_hours=2,
+        weekly_hours=1,
         enrolled_students=30,
         requires_lab=False,
         requires_projector=False,
-        requires_computers=False,
-        meetings=[CourseMeeting(duration_minutes=120)],
     )
     defaults.update(kwargs)
     c = Course(
@@ -201,7 +199,7 @@ class TestSmallestRoomPreference:
         """Given multiple fitting rooms, the engine should assign the smallest one."""
         degree, year, sem = _degree_and_semester(session, director_client)
         _make_course(session, degree=degree, year=year, semester=sem,
-                     enrolled_students=30, weekly_hours=2)
+                     enrolled_students=30, weekly_hours=1)
         # Add rooms from largest to smallest so insertion order is not the reason
         session.add(Room(code="HUGE", capacity=500))
         session.add(Room(code="MEDIUM", capacity=100))
@@ -221,7 +219,7 @@ class TestSmallestRoomPreference:
         """For a lab course, the smallest eligible lab should be preferred."""
         degree, year, sem = _degree_and_semester(session, director_client)
         _make_course(session, degree=degree, year=year, semester=sem,
-                     enrolled_students=20, requires_lab=True, weekly_hours=2)
+                     enrolled_students=20, requires_lab=True, weekly_hours=1)
         # A large non-lab (ineligible) and two labs of different sizes
         session.add(Room(code="BIG-LEC", capacity=500, is_lab=False))
         session.add(Room(code="BIG-LAB", capacity=200, is_lab=True))
@@ -254,11 +252,9 @@ class TestNoSuitableRoomReason:
 
     def test_reason_no_rooms_at_all(self):
         course = SimpleNamespace(
-            id=1, name="Maths", semester_id=1, weekly_hours=2,
-            enrolled_students=30, requires_lab=False, requires_projector=False,
+            id=1, name="Maths", semester_id=1, weekly_hours=1,
+            enrolled_students=30, requires_lab=False, requires_projector=False, requires_computers=False,
             teachers=[],
-            requires_computers=False,
-            meetings=[SimpleNamespace(duration_minutes=120)],
         )
         problem = Problem(
             courses=[course], rooms=[],
@@ -270,11 +266,9 @@ class TestNoSuitableRoomReason:
 
     def test_reason_capacity_mismatch(self):
         course = SimpleNamespace(
-            id=1, name="Maths", semester_id=1, weekly_hours=2,
-            enrolled_students=80, requires_lab=False, requires_projector=False,
+            id=1, name="Maths", semester_id=1, weekly_hours=1,
+            enrolled_students=80, requires_lab=False, requires_projector=False, requires_computers=False,
             teachers=[],
-            requires_computers=False,
-            meetings=[SimpleNamespace(duration_minutes=120)],   
         )
         rooms = [
             SimpleNamespace(id=1, code="TINY", capacity=10,
@@ -287,11 +281,9 @@ class TestNoSuitableRoomReason:
 
     def test_reason_lab_required_no_labs(self):
         course = SimpleNamespace(
-            id=1, name="Physics Lab", semester_id=1, weekly_hours=2,
-            enrolled_students=20, requires_lab=True, requires_projector=False,
+            id=1, name="Physics Lab", semester_id=1, weekly_hours=1,
+            enrolled_students=20, requires_lab=True, requires_projector=False, requires_computers=False,
             teachers=[],
-            requires_computers=False,
-            meetings=[SimpleNamespace(duration_minutes=120)],
         )
         rooms = [
             SimpleNamespace(id=1, code="LEC", capacity=100,
@@ -304,11 +296,9 @@ class TestNoSuitableRoomReason:
 
     def test_reason_lab_required_too_small(self):
         course = SimpleNamespace(
-            id=1, name="Physics Lab", semester_id=1, weekly_hours=2,
-            enrolled_students=60, requires_lab=True, requires_projector=False,
+            id=1, name="Physics Lab", semester_id=1, weekly_hours=1,
+            enrolled_students=60, requires_lab=True, requires_projector=False, requires_computers=False,
             teachers=[],
-            requires_computers=False,
-            meetings=[SimpleNamespace(duration_minutes=120)],
         )
         rooms = [
             SimpleNamespace(id=1, code="SMALL-LAB", capacity=30,
@@ -322,11 +312,9 @@ class TestNoSuitableRoomReason:
 
     def test_reason_projector_required_none_available(self):
         course = SimpleNamespace(
-            id=1, name="Multimedia", semester_id=1, weekly_hours=2,
-            enrolled_students=20, requires_lab=False, requires_projector=True,
+            id=1, name="Multimedia", semester_id=1, weekly_hours=1,
+            enrolled_students=20, requires_lab=False, requires_projector=True, requires_computers=False,
             teachers=[],
-            requires_computers=False,
-            meetings=[SimpleNamespace(duration_minutes=120)],
         )
         rooms = [
             SimpleNamespace(id=1, code="PLAIN", capacity=50,
@@ -341,11 +329,9 @@ class TestNoSuitableRoomReason:
         """The generic fallback must say 'No suitable room available'."""
         from app.engine.reasons import _room_constraint_reason
         course = SimpleNamespace(
-            id=1, name="Any", semester_id=1, weekly_hours=2,
-            enrolled_students=20, requires_lab=False, requires_projector=False,
+            id=1, name="Any", semester_id=1, weekly_hours=1,
+            enrolled_students=20, requires_lab=False, requires_projector=False, requires_computers=False,
             teachers=[],
-            requires_computers=False,
-            meetings=[SimpleNamespace(duration_minutes=120)],
         )
         # Provide a room that passes all individual checks so we reach the fallback
         rooms = [

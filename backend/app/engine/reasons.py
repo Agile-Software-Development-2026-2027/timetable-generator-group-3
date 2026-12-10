@@ -96,14 +96,6 @@ def _room_constraint_reason(course: Course, rooms: list[Room]) -> str:
                 f"No projector-equipped room fits: {_room_list(capacity_rooms)}.",
             )
 
-    if course.requires_computers:
-        computer_rooms = [room for room in capacity_rooms if room.has_computers]
-        if not computer_rooms:
-            return _reason(
-                "Room equipment",
-                f"No computer-equipped room fits: {_room_list(capacity_rooms)}.",
-            )
-
     return _reason("Room suitability", "No suitable room available.")
 
 
@@ -114,7 +106,7 @@ def _solution_assignments(solution: Solution | None):
 def _covered(problem: Problem, assignment) -> list[Slot]:
     """Every (day, slot) block of a scheduled session (KAN-52)."""
     return problem.covered_slots(
-        assignment.course_id, assignment.day, assignment.slot, assignment.duration_blocks
+        assignment.course_id, assignment.day, assignment.slot, assignment.blocks
     )
 
 
@@ -415,13 +407,43 @@ def unscheduled_course_reason(
     courses_by_id = {item.id: item for item in problem.courses}
     needed_blocks = problem.required_blocks(course)
 
+    def teacher_busy_slots(teacher) -> set[Slot]:
+        busy_slots = {
+            (day, slot)
+            for teacher_id, day, slot in problem.busy_teachers
+            if teacher_id == teacher.id
+        }
+        for assignment in assignments:
+            if (
+                assignment.course_id != course.id
+                and teacher in courses_by_id[assignment.course_id].teachers
+            ):
+                busy_slots.update(_covered(problem, assignment))
+        return busy_slots
 
-    group_busy_slots = externally_busy_group_slots | {
-        (assignment.day, assignment.slot + offset)
-        for assignment in assignments
-        if courses_by_id[assignment.course_id].semester_id == course.semester_id
-        for offset in range(assignment.duration_blocks)
-    }
+    for teacher in course.teachers:
+        free_count = len(slots - teacher_busy_slots(teacher))
+        if free_count < needed_blocks:
+            if free_count == 0:
+                return _reason(
+                    "Teacher availability",
+                    f"{teacher.name} has no free slots.",
+                )
+            return _reason(
+                "Teacher availability",
+                f"{teacher.name} has {free_count} free slots; course needs "
+                f"{_need_text(problem, course)}.",
+            )
+
+    # KAN-72: distinguish workload restrictions from unavailability.
+    workload_reason = _teacher_workload_reason(problem, course, solution)
+    if workload_reason is not None:
+        return workload_reason
+
+    group_busy_slots = set(externally_busy_group_slots)
+    for assignment in assignments:
+        if courses_by_id[assignment.course_id].semester_id == course.semester_id:
+            group_busy_slots.update(_covered(problem, assignment))
     group_free_slots = slots - group_busy_slots
     if len(group_free_slots) < needed_blocks:
         return _reason(
@@ -439,12 +461,9 @@ def unscheduled_course_reason(
             for room_id, day, slot in problem.busy_rooms
             if room_id == room.id
         }
-        busy_slots.update(
-            (assignment.day, assignment.slot + offset)
-            for assignment in assignments
-            if assignment.room_id == room.id
-            for offset in range(assignment.duration_blocks)
-        )
+        for assignment in assignments:
+            if assignment.room_id == room.id:
+                busy_slots.update(_covered(problem, assignment))
         room_busy[room.id] = busy_slots
         free_slots = slots - busy_slots
         room_free_slots.update(free_slots)
@@ -461,20 +480,8 @@ def unscheduled_course_reason(
 
     mutually_free_slots = group_free_slots & room_free_slots
     for teacher in course.teachers:
-        teacher_busy = {
-            (day, slot)
-            for teacher_id, day, slot in problem.busy_teachers
-            if teacher_id == teacher.id
-        }
-        teacher_busy.update(
-            (assignment.day, assignment.slot + offset)
-            for assignment in assignments
-            if assignment.course_id != course.id
-            and teacher in courses_by_id[assignment.course_id].teachers
-            for offset in range(assignment.duration_blocks)
-        )
-        mutually_free_slots -= teacher_busy
-    if len(mutually_free_slots) < course.weekly_hours:
+        mutually_free_slots -= teacher_busy_slots(teacher)
+    if len(mutually_free_slots) < needed_blocks:
         return _reason(
             "Combined availability",
             f"No common free slots for {course.name} across its teacher, room, "

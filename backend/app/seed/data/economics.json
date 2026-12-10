@@ -1,0 +1,55 @@
+{
+  "degree": {
+    "name": "Economics",
+    "academic_year": "2026/2027"
+  },
+  "years": [
+    {"number": 1, "semesters": [1, 2]},
+    {"number": 2, "semesters": [1, 2]},
+    {"number": 3, "semesters": [1, 2]}
+  ],
+  "rooms": [
+    {"code": "MT1"},
+    {"code": "MT5"},
+    {"code": "MT10"},
+    {"code": "MT11"}
+  ],
+  "teachers": [
+    {"name": "Demo Economics Lecturer 1", "identifier": "ECON-DEMO-001"},
+    {"name": "Demo Economics Lecturer 2", "identifier": "ECON-DEMO-002"},
+    {"name": "Demo Economics Lecturer 3", "identifier": "ECON-DEMO-003"},
+    {"name": "Demo Economics Lecturer 4", "identifier": "ECON-DEMO-004"},
+    {"name": "Demo Economics Lecturer 5", "identifier": "ECON-DEMO-005"},
+    {"name": "Demo Economics Lecturer 6", "identifier": "ECON-DEMO-006"},
+    {"name": "Demo Mathematics Lecturer 1", "identifier": "MATH-DEMO-001"},
+    {"name": "Demo Mathematics Lecturer 3", "identifier": "MATH-DEMO-003"}
+  ],
+  "courses": [
+    {"name": "Economia aziendale", "year": 1, "semester": 1, "weekly_hours": 6, "session_duration_minutes": 180, "enrolled_students": 60, "requires_lab": false, "requires_computers": false, "teacher_ids": ["ECON-DEMO-001"]},
+    {"name": "Laboratorio di lingua inglese", "year": 1, "semester": 1, "weekly_hours": 2, "session_duration_minutes": 120, "enrolled_students": 60, "requires_lab": false, "requires_computers": false, "teacher_ids": ["ECON-DEMO-002"]},
+    {"name": "Metodi matematici per l'economia", "year": 1, "semester": 1, "weekly_hours": 6, "session_duration_minutes": 180, "enrolled_students": 60, "requires_lab": false, "requires_computers": false, "teacher_ids": ["MATH-DEMO-001"]},
+    {"name": "Lingua inglese", "year": 1, "semester": 2, "weekly_hours": 4, "session_duration_minutes": 120, "enrolled_students": 55, "requires_lab": false, "requires_computers": false, "teacher_ids": ["ECON-DEMO-002"]},
+    {"name": "Microeconomia", "year": 1, "semester": 2, "weekly_hours": 6, "session_duration_minutes": 180, "enrolled_students": 55, "requires_lab": false, "requires_computers": false, "teacher_ids": ["ECON-DEMO-003"]},
+    {"name": "Statistica", "year": 1, "semester": 2, "weekly_hours": 6, "session_duration_minutes": 180, "enrolled_students": 55, "requires_lab": false, "requires_computers": false, "teacher_ids": ["MATH-DEMO-003"]},
+    {"name": "Storia economica", "year": 1, "semester": 2, "weekly_hours": 6, "session_duration_minutes": 180, "enrolled_students": 55, "requires_lab": false, "requires_computers": false, "teacher_ids": ["ECON-DEMO-004"]},
+    {"name": "Diritto pubblico", "year": 2, "semester": 1, "weekly_hours": 6, "session_duration_minutes": 180, "enrolled_students": 50, "requires_lab": false, "requires_computers": false, "teacher_ids": ["ECON-DEMO-005"]},
+    {"name": "Diritto privato", "year": 2, "semester": 2, "weekly_hours": 6, "session_duration_minutes": 180, "enrolled_students": 48, "requires_lab": false, "requires_computers": false, "teacher_ids": ["ECON-DEMO-005"]},
+    {"name": "Macroeconomia", "year": 2, "semester": 2, "weekly_hours": 6, "session_duration_minutes": 180, "enrolled_students": 48, "requires_lab": false, "requires_computers": false, "teacher_ids": ["ECON-DEMO-003"]},
+    {"name": "Economia industriale", "year": 2, "semester": 2, "weekly_hours": 6, "session_duration_minutes": 180, "enrolled_students": 48, "requires_lab": false, "requires_computers": false, "teacher_ids": ["ECON-DEMO-001"]},
+    {"name": "Economia e gestione delle imprese", "year": 2, "semester": 2, "weekly_hours": 6, "session_duration_minutes": 180, "enrolled_students": 48, "requires_lab": false, "requires_computers": false, "teacher_ids": ["ECON-DEMO-006"]},
+    {"name": "Matematica finanziaria", "year": 2, "semester": 1, "weekly_hours": 4, "session_duration_minutes": 120, "enrolled_students": 45, "requires_lab": false, "requires_computers": false, "teacher_ids": ["MATH-DEMO-001"]},
+    {"name": "Informatica", "year": 2, "semester": 1, "weekly_hours": 4, "session_duration_minutes": 120, "enrolled_students": 40, "requires_lab": true, "requires_computers": true, "teacher_ids": ["ECON-DEMO-006"]},
+    {"name": "Politica economica", "year": 3, "semester": 2, "weekly_hours": 6, "session_duration_minutes": 180, "enrolled_students": 40, "requires_lab": false, "requires_computers": false, "teacher_ids": ["ECON-DEMO-003"]},
+    {"name": "Diritto commerciale", "year": 3, "semester": 1, "weekly_hours": 6, "session_duration_minutes": 180, "enrolled_students": 40, "requires_lab": false, "requires_computers": false, "teacher_ids": ["ECON-DEMO-005"]},
+    {"name": "Tecnica e gestione degli investimenti", "year": 3, "semester": 1, "weekly_hours": 4, "session_duration_minutes": 120, "enrolled_students": 38, "requires_lab": false, "requires_computers": false, "teacher_ids": ["ECON-DEMO-006"]},
+    {"name": "Ragioneria generale e applicata", "year": 3, "semester": 1, "weekly_hours": 6, "session_duration_minutes": 180, "enrolled_students": 38, "requires_lab": false, "requires_computers": false, "teacher_ids": ["ECON-DEMO-001"]},
+    {"name": "Economia pubblica", "year": 3, "semester": 2, "weekly_hours": 6, "session_duration_minutes": 180, "enrolled_students": 35, "requires_lab": false, "requires_computers": false, "teacher_ids": ["ECON-DEMO-004"]}
+  ],
+  "notes": {
+    "purpose": "Demo dataset based on the official UniCal Economics L-33 study plan, academic year 2025/2026.",
+    "official_source": "https://www.unical.it/media/medias/2025/Manifesto_L_Economia_2025-26.pdf",
+    "synthetic_fields": "Weekly hours, session durations, enrollments, teacher names and identifiers are illustrative demo estimates, not official timetable data.",
+    "optional_courses": "Optional courses are represented by selected examples, not by every possible student choice.",
+    "shared_resources": "Rooms reuse existing shared room codes. Mathematics lecturers are shared with the Mathematics dataset."
+  }
+}

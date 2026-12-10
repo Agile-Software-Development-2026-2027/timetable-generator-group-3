@@ -87,11 +87,9 @@ def validate(data):
             positive(course[field], f"{course['name']}: {field}")
         duration = course.get("session_duration_minutes", 60)
         positive(duration, f"{course['name']}: session_duration_minutes")
-        if (course["weekly_hours"] * 60) % duration != 0:
-            raise ValueError(
-                f"{course['name']}: session duration must divide "
-                "weekly teaching minutes exactly"
-            )
+        # KAN-78: session duration is a maximum, not a fixed length.
+        # Weekly teaching hours may be split into shorter sessions.
+        # Grid compatibility is checked by validate_course_grid().
         if type(course["requires_lab"]) is not bool:
             raise ValueError(f"{course['name']}: requires_lab must be boolean")
         # Optional, so existing datasets keep working (KAN-65).

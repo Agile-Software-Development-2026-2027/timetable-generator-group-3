@@ -213,6 +213,21 @@ describe("AvailabilityGrid lunch break", () => {
   });
 });
 
+describe("AvailabilityGrid read-only (KAN-73)", () => {
+  it("cannot be changed while the availability window is closed", async () => {
+    mockApi([{ weekday: 0, start_time: "09:00:00", end_time: "09:30:00", availability_type: "preferred" }]);
+    render(<AvailabilityGrid teacherId={45} readOnly />);
+    const monday = await screen.findByRole("button", { name: "Monday 09:00–09:30: Preferred" });
+
+    expect(monday).toBeDisabled();
+    fireEvent.pointerDown(monday, { button: 0 });
+    fireEvent.click(monday, { detail: 0 });
+    expect(monday).toHaveAccessibleName("Monday 09:00–09:30: Preferred");
+    expect(screen.getByText("The availability window is closed: your availability is read-only.")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Save availability" })).toBeNull();
+  });
+});
+
 describe("useLeaveWarning", () => {
   afterEach(() => vi.restoreAllMocks());
 

@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { AppNav } from "../components/app-shell.jsx";
 import { useAuth } from "../components/auth-provider.jsx";
 import { PublicationPanel } from "./publication-panel.jsx";
+import { AvailabilityPanel } from "./availability-panel.jsx";
 import { PreflightPanel } from "./preflight-panel.jsx";
 import SessionDetailsDialog from "./session-details-dialog.jsx";
 import SessionCard from "./session-card.jsx";
@@ -1077,6 +1078,8 @@ export default function TimetablePage() {
       {sessionColorError && !selectedSession
         && <div className="alert alert-warning timetable-alert" role="status">{sessionColorError}</div>}
       {generationError && <div className="alert alert-danger" role="alert">{generationError}</div>}
+      {/* KAN-73: collect every teacher's constraints before generating. */}
+      <AvailabilityPanel degreeId={selectedDegreeId} degreeName={degreeName} />
       <form className="card campus-card timetable-generation mb-3" onSubmit={requestGeneration}>
         <div className="timetable-generation-intro">
           <span className="timetable-generation-mark" aria-hidden="true">

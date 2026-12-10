@@ -396,7 +396,14 @@ def build_problem(
     lines.extend(sorted(busy))
     lines.extend(sorted(f"prefers_slot({t},{d},{s})." for t, d, s in preferred))
     lines.extend(workload_facts(workloads, slots, external_teaching))
-    group_capacity = {c.semester_id: len(slots) for c in courses}
+    # KAN-68: a group can only use the slots that sessions outside this
+    # problem do not already occupy (busy_groups holds one entry per slot).
+    busy_per_group: dict[int, int] = {}
+    for semester_id, _, _ in busy_groups:
+        busy_per_group[semester_id] = busy_per_group.get(semester_id, 0) + 1
+    group_capacity = {
+        c.semester_id: len(slots) - busy_per_group.get(c.semester_id, 0) for c in courses
+    }
     return Problem(
         courses, rooms, slots, "\n".join(lines), group_capacity,
         busy_rooms=busy_rooms, busy_teachers=busy_teachers, busy_groups=busy_groups,

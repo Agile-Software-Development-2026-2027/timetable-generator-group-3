@@ -277,3 +277,19 @@
 .campus-app.calendar-page .calendar-view-meter { height: 6px; overflow: hidden; border-radius: 3px; background: #edf0f1; }
 .campus-app.calendar-page .calendar-view-meter span { display: block; height: 100%; border-radius: 3px; background: #b71918; }
 .campus-app.calendar-page .calendar-view-note { flex-basis: 100%; margin: 0; font-size: 11px; color: #899499; }
+
+/* KAN-73: director's availability window panel. */
+.availability-window-panel { padding: 1rem 1.2rem; }
+.availability-window-heading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem; margin-bottom: .75rem; }
+.availability-window-state { padding: .2rem .6rem; border-radius: 999px; font-size: .75rem; font-weight: 700; }
+.availability-window-open { background: #e5f1e9; color: #205e4b; }
+.availability-window-upcoming { background: #f7eedc; color: #74561a; }
+.availability-window-closed { background: #eceff1; color: #576268; }
+.availability-window-form { display: flex; flex-wrap: wrap; align-items: flex-end; gap: .6rem; margin-bottom: .5rem; }
+.availability-window-form label { display: grid; gap: .2rem; }
+.availability-window-progress { display: flex; align-items: center; gap: .8rem; margin: .5rem 0; }
+.availability-window-progress .progress { flex: 1 1 auto; max-width: 420px; height: 10px; }
+.availability-window-progress .progress-bar { background: #b71918; }
+.availability-window-pending summary { cursor: pointer; color: #576268; font-size: .85rem; }
+.availability-window-pending ul { display: flex; flex-wrap: wrap; gap: .35rem; margin: .45rem 0 0; padding: 0; list-style: none; font-size: .82rem; }
+.availability-window-pending li { padding: .15rem .55rem; border: 1px solid #e1e6e8; border-radius: 999px; background: #fafbfb; color: #383838; }

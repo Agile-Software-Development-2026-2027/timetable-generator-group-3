@@ -941,3 +941,14 @@ body { background: var(--unical-pale-grey); color: var(--unical-dark-grey); }
 .courses-skeleton .week-strip-track { animation: calendar-skeleton-pulse 1.6s ease-in-out infinite; }
 .courses-skeleton .week-strip { padding-bottom: 16px; }
 @media (prefers-reduced-motion: reduce) { .courses-skeleton .week-strip-track { animation: none; } }
+
+/* KAN-73: availability deadline banner for teachers. */
+.availability-banner { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .75rem 1.25rem; margin-bottom: 1rem; padding: .85rem 1.1rem; border: 1px solid; border-radius: 12px; font-size: .9rem; }
+.availability-banner p { color: inherit; opacity: .85; }
+.availability-banner-open { border-color: #f0dfb8; background: #fffaf0; color: #74561a; }
+.availability-banner-upcoming { border-color: #dce8e6; background: #f6faf9; color: #245c58; }
+.availability-banner-open.is-submitted { border-color: #b9ded1; background: #f3fcf7; color: #205e4b; }
+.availability-banner-closed { border-color: #e1e6e8; background: #f6f9f9; color: #576268; }
+.availability-banner-actions { display: flex; flex-wrap: wrap; gap: .5rem; }
+.availability-readonly-fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
+.availability-cell:disabled { cursor: not-allowed; opacity: .75; }

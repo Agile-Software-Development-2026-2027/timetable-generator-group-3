@@ -12,6 +12,10 @@ vi.mock("../../components/app-shell.jsx", () => ({
   AppNav: ({ current }) => <nav data-testid="navigation">{current}</nav>,
 }));
 
+vi.mock("../availability-banner.jsx", () => ({
+  default: ({ editLink }) => <div data-testid="availability-banner">{editLink ? "with link" : ""}</div>,
+}));
+
 vi.mock("../teacher-schedule.jsx", () => ({
   default: ({ teacherId }) => <div data-testid="teacher-schedule">{teacherId}</div>,
 }));
@@ -30,6 +34,15 @@ describe("MySchedulePage - KAN-58", () => {
     expect(screen.getByRole("heading", { name: "My schedule" })).toBeTruthy();
     expect(screen.getByTestId("navigation").textContent).toBe("/my-schedule");
     expect(screen.getByTestId("teacher-schedule").textContent).toBe("45");
+  });
+
+  it("shows the availability deadline above the schedule, with a link to the grid (KAN-73)", () => {
+    render(<MySchedulePage />);
+
+    const banner = screen.getByTestId("availability-banner");
+    expect(banner.textContent).toBe("with link");
+    expect(banner.compareDocumentPosition(screen.getByTestId("teacher-schedule"))
+      & window.Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
   it.each([null, undefined, 0, -1, 2.5, "45"])("says the account is not linked for teacher ID %s", (teacherId) => {

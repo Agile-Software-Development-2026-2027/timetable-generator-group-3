@@ -1,3 +1,4 @@
+import { useEffect } from "react";
 import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import MyAvailabilityPage from "../page.jsx";
@@ -13,8 +14,17 @@ vi.mock("../../components/app-shell.jsx", () => ({
 }));
 
 vi.mock("../../my-schedule/availability-grid.jsx", () => ({
-  default: ({ teacherId }) => <div data-testid="availability-grid">{teacherId}</div>,
+  default: ({ teacherId, readOnly }) => <div data-testid="availability-grid" data-read-only={String(Boolean(readOnly))}>{teacherId}</div>,
   useLeaveWarning: () => {},
+}));
+
+// KAN-73: the banner reports the teacher's window to the page.
+const banner = vi.hoisted(() => ({ view: null }));
+vi.mock("../../my-schedule/availability-banner.jsx", () => ({
+  default: ({ onChange }) => {
+    useEffect(() => { onChange?.(banner.view); }, [onChange]);
+    return <div data-testid="availability-banner" />;
+  },
 }));
 
 vi.mock("../../components/workload-preferences-form.jsx", () => ({
@@ -81,5 +91,33 @@ describe("MyAvailabilityPage access", () => {
 
   it("lets a teacher stay", () => {
     expect(redirectFor("/my-availability", { status: "signed-in", role: "teacher" })).toBeNull();
+  });
+});
+
+describe("MyAvailabilityPage - KAN-73", () => {
+  beforeEach(() => {
+    useAuth.mockReturnValue({ status: "signed-in", role: "teacher", me: { teacher_id: 45 } });
+  });
+
+  afterEach(() => {
+    cleanup();
+    banner.view = null;
+  });
+
+  it("shows the deadline banner above an editable grid while the window is open", () => {
+    banner.view = { is_open: true, opens_at: "2026-12-01T08:00:00Z", closes_at: "2026-12-18T17:00:00Z", submitted_at: null };
+    render(<MyAvailabilityPage />);
+
+    expect(screen.getByTestId("availability-banner")).toBeTruthy();
+    expect(screen.getByTestId("availability-grid").dataset.readOnly).toBe("false");
+    expect(screen.getByTestId("workload-form").closest("fieldset").disabled).toBe(false);
+  });
+
+  it("makes the grid and the workload form read-only once the window is closed", () => {
+    banner.view = { is_open: false, opens_at: "2026-11-01T08:00:00Z", closes_at: "2026-11-15T17:00:00Z", submitted_at: null };
+    render(<MyAvailabilityPage />);
+
+    expect(screen.getByTestId("availability-grid").dataset.readOnly).toBe("true");
+    expect(screen.getByTestId("workload-form").closest("fieldset").disabled).toBe(true);
   });
 });

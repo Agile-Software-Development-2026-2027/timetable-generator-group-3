@@ -163,7 +163,8 @@ def test_a_teacher_reads_their_deadline_and_submission(director, auth_client, co
     api = auth_client("teacher", teacher=teachers[0])
     url = f"/teachers/{teachers[0].id}/availability/window"
 
-    assert api.get(url).json() == {"is_open": False, "opens_at": None, "closes_at": None, "submitted_at": None}
+    assert api.get(url).json() == {"is_open": False, "state": "none", "opens_at": None, "closes_at": None,
+                                   "submitted_at": None}
     set_window(director, course, OPEN)
     api.post(f"/teachers/{teachers[0].id}/availability/submit")
     body = api.get(url).json()
@@ -192,3 +193,37 @@ def test_preflight_warns_about_pending_teachers(director, auth_client, session, 
     session.commit()
     assert "2 teachers have not submitted their availability." in [
         w["message"] for w in director.get(url).json()["warnings"]]
+
+
+# --- Window state from the server's clock --------------------------------------
+
+UPCOMING = {"opens_at": (NOW + timedelta(days=2)).isoformat(), "closes_at": (NOW + timedelta(days=9)).isoformat()}
+
+
+@pytest.mark.parametrize(("window", "state"), [(UPCOMING, "upcoming"), (OPEN, "open"), (CLOSED, "closed")])
+def test_the_api_returns_the_window_state(director, auth_client, course, teachers, window, state):
+    set_window(director, course, window)
+
+    assert status(director, course)["window"]["state"] == state
+    teacher_view = auth_client("teacher", teacher=teachers[0]).get(
+        f"/teachers/{teachers[0].id}/availability/window").json()
+    assert (teacher_view["state"], teacher_view["is_open"]) == (state, state == "open")
+
+
+def test_a_teacher_sees_the_next_window_before_an_old_closed_one(session, director, auth_client, course, teachers):
+    from app.models import Course, Degree, Semester, Year
+
+    other = Degree(name="Mathematics", years=[Year(number=1, semesters=[Semester(number=1)])])
+    session.add(other)
+    session.flush()
+    semester = other.years[0].semesters[0]
+    session.add(Course(name="Algebra", degree_id=other.id, year_id=semester.year_id, semester_id=semester.id,
+                       weekly_hours=2, enrolled_students=30, teachers=[teachers[0]]))
+    session.commit()
+    set_window(director, course, CLOSED)
+    other_director = auth_client("director", degree_ids=[other.id])
+    other_director.put(f"/availability/window?degree_id={other.id}", json=UPCOMING)
+
+    view = auth_client("teacher", teacher=teachers[0]).get(f"/teachers/{teachers[0].id}/availability/window").json()
+
+    assert view["state"] == "upcoming"

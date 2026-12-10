@@ -21,9 +21,11 @@ export function windowFormError(form) {
   return "";
 }
 
-// "upcoming", "open" or "closed"; null when no window was set.
+// "upcoming", "open" or "closed"; null when no window was set. The API computes
+// the state with the server's clock; the browser's clock is only a fallback.
 export function windowState(availabilityWindow, now = new Date()) {
   if (!availabilityWindow) return null;
+  if (availabilityWindow.state) return availabilityWindow.state;
   if (now < new Date(availabilityWindow.opens_at)) return "upcoming";
   return availabilityWindow.is_open ? "open" : "closed";
 }

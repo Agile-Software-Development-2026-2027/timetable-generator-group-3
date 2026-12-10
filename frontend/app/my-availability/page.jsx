@@ -1,16 +1,20 @@
 "use client";
 
-import { useState } from "react";
+import { useCallback, useState } from "react";
 
 import { AppNav } from "../components/app-shell.jsx";
 import WorkloadPreferencesForm from "../components/workload-preferences-form.jsx";
 import AvailabilityGrid, { useLeaveWarning } from "../my-schedule/availability-grid.jsx";
 import { NotLinkedMessage, useLinkedTeacherId } from "../my-schedule/linked-teacher.jsx";
+import AvailabilityBanner from "../my-schedule/availability-banner.jsx";
+import { isReadOnly } from "../my-schedule/availability-banner.mjs";
 
 export default function MyAvailabilityPage() {
   const { signedInTeacher, teacherId } = useLinkedTeacherId();
   const [availabilityDirty, setAvailabilityDirty] = useState(false);
+  const [readOnly, setReadOnly] = useState(false);
   useLeaveWarning(availabilityDirty);
+  const onWindowChange = useCallback((view) => setReadOnly(isReadOnly(view)), []);
 
   return (
     <div className="campus-app calendar-page">
@@ -26,14 +30,20 @@ export default function MyAvailabilityPage() {
           </p>
         </header>
 
-        {/* KAN-58 availability grid, then the KAN-72 workload editor. */}
+        {/* KAN-73 deadline banner, KAN-58 availability grid, then the KAN-72 workload editor.
+            Both are read-only while the availability window is closed. */}
         {signedInTeacher && (teacherId
-          ? <div className="availability-layout">
-              <AvailabilityGrid teacherId={teacherId} onDirtyChange={setAvailabilityDirty} />
+          ? <>
+            <AvailabilityBanner teacherId={teacherId} dirty={availabilityDirty} onChange={onWindowChange} />
+            <div className="availability-layout">
+              <AvailabilityGrid teacherId={teacherId} onDirtyChange={setAvailabilityDirty} readOnly={readOnly} />
               <aside className="availability-aside" aria-label="Workload preferences">
-                <WorkloadPreferencesForm teacherId={teacherId} />
+                <fieldset className="availability-readonly-fieldset" disabled={readOnly}>
+                  <WorkloadPreferencesForm teacherId={teacherId} />
+                </fieldset>
               </aside>
             </div>
+          </>
           : <NotLinkedMessage />)}
       </main>
     </div>

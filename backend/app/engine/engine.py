@@ -12,6 +12,15 @@ from app.engine.facts import Problem
 
 MODEL_PATH = Path(__file__).with_name("model.lp")
 SOLVER_BUDGET_SECONDS = 7.0
+# KAN-80: leave headroom for cancellation, statistics and
+# solution finalization within the configured solver budget.
+SOLVER_SAFETY_RESERVE_SECONDS = 0.25
+SOLVER_OPTIONS = (
+    "--models=0",
+    "--warn=none",
+    "--configuration=frumpy",
+    "--parallel-mode=4",
+)
 
 
 @dataclass
@@ -104,12 +113,12 @@ def _run_model(
     metrics: list[SolveMetrics] | None = None,
 ) -> Solution | None:
     attempt = SolveMetrics(mode=mode, budget_seconds=remaining) if metrics is not None else None
-    started = monotonic() if attempt is not None else 0.0
+    started = monotonic()
     clingo = import_module("clingo")
     # Use --models=0 for both modes so Clingo searches for the optimal solution
     # (i.e. the room-preference minimisation in model.lp is actually honoured).
     # The on_model callback keeps the last (best) model seen within the time budget.
-    ctl = clingo.Control(["--models=0", "--warn=none"])
+    ctl = clingo.Control(list(SOLVER_OPTIONS))
     ctl.add(
         "base",
         [],
@@ -161,8 +170,11 @@ def _run_model(
 
     # wait/cancel is supported on the solve handle; never run unbounded.
     solving_started = monotonic() if attempt is not None else 0.0
+    # Grounding and initialization consume the same attempt budget.
+    # Grounding is synchronous, so cancellation applies to solving only.
     with ctl.solve(on_model=remember, async_=True) as handle:
-        finished = handle.wait(max(0.01, remaining))
+        solve_remaining = max(0.0, remaining - (monotonic() - started))
+        finished = handle.wait(solve_remaining)
         if not finished:
             handle.cancel()
         solve_result = handle.get()
@@ -204,7 +216,11 @@ def solve(
 ) -> Solution | None:
     if not problem.courses:
         return Solution([], set())
-    deadline = monotonic() + SOLVER_BUDGET_SECONDS
+    deadline = (
+        monotonic()
+        + SOLVER_BUDGET_SECONDS
+        - SOLVER_SAFETY_RESERVE_SECONDS
+    )
     group_blocks: dict[int, int] = {}
     for c in problem.courses:
         group_blocks[c.semester_id] = group_blocks.get(

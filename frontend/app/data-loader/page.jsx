@@ -1,7 +1,7 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
-import { ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, Database, FileJson, RefreshCw, Search } from "lucide-react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, Database, FileJson, Search } from "lucide-react";
 import { AppNav } from "../components/app-shell.jsx";
 import { LoadingText, SkeletonRows } from "../components/loading.jsx";
 import SeedImporter from "./components/SeedImporter";
@@ -17,8 +17,11 @@ export default function DataLoaderPage() {
   const [search, setSearch] = useState("");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [syncMessage, setSyncMessage] = useState("");
+  const [syncing, setSyncing] = useState(false);
   const [pageSize, setPageSize] = useState(10);
   const [currentPage, setCurrentPage] = useState(1);
+  const sampleSyncStarted = useRef(false);
 
   const refresh = useCallback(async () => {
     setLoading(true);
@@ -33,7 +36,39 @@ export default function DataLoaderPage() {
     }
   }, [degreeId]);
 
-  useEffect(() => { refresh(); }, [refresh]);
+  useEffect(() => {
+    if (sampleSyncStarted.current) return;
+    sampleSyncStarted.current = true;
+    setSyncing(true);
+    async function syncAndRefresh() {
+      let syncError = "";
+      try {
+        const result = await apiRequest("/seed/sync-sample-degrees", { method: "POST" });
+        setSyncMessage(result.synced > 0 ? result.message : "");
+      } catch (err) {
+        syncError = err.message || "Could not sync sample degree programmes.";
+        setSyncMessage("");
+      }
+      await refresh();
+      if (syncError) {
+        setError(syncError);
+      }
+      setSyncing(false);
+    }
+    syncAndRefresh();
+  }, [refresh]);
+
+  useEffect(() => {
+    const timer = window.setInterval(refresh, 30000);
+    const refreshWhenVisible = () => {
+      if (document.visibilityState === "visible") refresh();
+    };
+    document.addEventListener("visibilitychange", refreshWhenVisible);
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener("visibilitychange", refreshWhenVisible);
+    };
+  }, [refresh]);
   const rows = useMemo(() => {
     if (!records) return [];
     const key = tab === "Years & semesters" ? "years" : tab.toLowerCase();
@@ -89,7 +124,6 @@ export default function DataLoaderPage() {
           <span className="loader-panel-icon" aria-hidden="true"><Database size={18} /></span>
           <div className="loader-panel-copy"><h2 id="loader-records-title">Academic records</h2>
             <p>Live records from PostgreSQL, not the uploaded JSON preview.</p></div>
-          <button type="button" className="btn loader-refresh" onClick={refresh} disabled={loading}><RefreshCw size={13} aria-hidden="true" />Refresh</button>
         </div>
         <div className="loader-filters">
           <div className="loader-tabs" role="tablist" aria-label="Academic record type">
@@ -106,6 +140,9 @@ export default function DataLoaderPage() {
         </div>
         {tab === "Rooms" && <p className="loader-room-note">Rooms are shared resources across all degrees, so this tab always shows the global room inventory.</p>}
         {error && <div role="alert" className="loader-error">{error}</div>}
+        {(syncing || syncMessage) && <div role="status" className="loader-success">
+          {syncMessage || "Syncing sample programmes…"}
+        </div>}
         <div className="loader-table-scroll">
           <table className="table loader-table mb-0">
             <thead><tr>{headings[tab].map((heading) => <th scope="col" key={heading}>{heading}</th>)}</tr></thead>

@@ -1,13 +1,15 @@
 """JSON seed preview and import endpoints for trusted local development only."""
 import json
+from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Request
-from sqlalchemy import inspect
+from sqlalchemy import inspect, select
 from sqlalchemy.exc import IntegrityError
 
 from app.database import SessionLocal, engine
-from app.auth import require_role
-from app.seed.seed_sample_data import REQUIRED_TABLES, load_dataset, room_differences, validate, validate_course_grid
+from app.auth import CurrentUser, require_role
+from app.models import AppUser, Degree
+from app.seed.seed_sample_data import DATA_DIR, REQUIRED_TABLES, load_dataset, room_differences, validate, validate_course_grid
 router = APIRouter(prefix="/seed", tags=["sample data"])
 MAX_JSON_BYTES = 256 * 1024
 
@@ -56,11 +58,12 @@ async def preview(request: Request):
             "note": "Database room differences require explicit confirmation; existing room records are never overwritten."}
 
 
-@router.post(
-    "/import",
-    dependencies=[Depends(require_role("director"))],
-)
-async def import_dataset(request: Request, reuse_existing_rooms: bool = False):
+@router.post("/import")
+async def import_dataset(
+    request: Request,
+    user: Annotated[CurrentUser, Depends(require_role("director"))],
+    reuse_existing_rooms: bool = False,
+):
     data = await parse_dataset(request)
     missing = REQUIRED_TABLES - set(inspect(engine).get_table_names())
     if missing:
@@ -78,12 +81,49 @@ async def import_dataset(request: Request, reuse_existing_rooms: bool = False):
             conflicts = room_differences(session, data)
             if conflicts and not reuse_existing_rooms:
                 raise ValueError("Existing rooms have different properties; validate and explicitly confirm reuse")
-            load_dataset(session, data, reuse_existing_rooms=reuse_existing_rooms)
+            degree = load_dataset(session, data, reuse_existing_rooms=reuse_existing_rooms)
+            director = session.get(AppUser, user.id)
+            if director is None:
+                raise HTTPException(403, "User has no role assigned.")
+            if all(existing.id != degree.id for existing in director.degrees):
+                director.degrees.append(degree)
     except (ValueError, IntegrityError) as exc:
         raise HTTPException(409, f"Import conflict: {exc}") from exc
     return {"imported": True, "summary": summary(data),
             "room_conflicts_reused": len(conflicts),
             "message": "Import committed. Matching records and approved shared-room values were reused; no existing room was overwritten."}
+
+
+@router.post("/sync-sample-degrees")
+def sync_sample_degrees(
+    user: Annotated[CurrentUser, Depends(require_role("director"))],
+):
+    sample_names = set()
+    for path in DATA_DIR.glob("*.json"):
+        with path.open(encoding="utf-8") as file:
+            sample_names.add(json.load(file)["degree"]["name"])
+
+    with SessionLocal() as session, session.begin():
+        director = session.get(AppUser, user.id)
+        if director is None:
+            raise HTTPException(403, "User has no role assigned.")
+        degrees = session.scalars(
+            select(Degree).where(Degree.name.in_(sample_names)).order_by(Degree.name)
+        ).all()
+        linked_ids = {degree.id for degree in director.degrees}
+        to_link = [degree for degree in degrees if degree.id not in linked_ids]
+        director.degrees.extend(to_link)
+        names = [degree.name for degree in degrees]
+        synced = len(to_link)
+    return {
+        "synced": synced,
+        "degrees": names,
+        "message": (
+            f"Added {synced} existing sample degree programme(s) to your catalogue."
+            if synced
+            else "All existing sample degree programmes are already in your catalogue."
+        ),
+    }
 
 
 # Read-only catalogue for the Data Loader.
@@ -92,9 +132,8 @@ async def import_dataset(request: Request, reuse_existing_rooms: bool = False):
     dependencies=[Depends(require_role("director"))],
 )
 def list_imported_records(degree_id: int | None = None):
-    from sqlalchemy import select
     from sqlalchemy.orm import selectinload
-    from app.models import Course, Degree, Room, Teacher, Year
+    from app.models import Course, Room, Teacher, Year
 
     with SessionLocal() as session:
         degrees = session.scalars(select(Degree).order_by(Degree.name)).all()

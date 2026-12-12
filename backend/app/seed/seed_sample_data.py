@@ -216,6 +216,7 @@ def load_dataset(session: Session, data: dict, *, reuse_existing_rooms: bool = F
             if identifier not in assigned:
                 course.teachers.append(teachers[identifier])
                 assigned.add(identifier)
+    return degree
 
 def seed(paths):
     datasets = []

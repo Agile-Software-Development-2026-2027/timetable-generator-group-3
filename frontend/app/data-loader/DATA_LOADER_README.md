@@ -11,8 +11,9 @@ The **Data Loader** allows timetable administrators to import, validate, and vie
 - **Conflict Handling:** Detect shared-room conflicts and allow confirmed reuse without overwriting existing records.
 - **Import Preview:** Review dataset details and confirm before importing.
 - **Academic Records:** View persisted courses, teachers, rooms, years, and semesters.
+- **Automatic Sample Programme Sync:** When a director opens the Data Loader, existing bundled sample degrees are added to their catalogue.
 - **Search & Pagination:** Filter by degree, search records, and navigate tables with 5, 10, 20, or 50 rows per page.
-- **Refresh:** Retrieve the latest database records without reloading the page.
+- **Automatic Refresh:** Records refresh on page load, after imports and sample sync, when the page becomes visible, and every 30 seconds while open.
 
 ## How to Use
 
@@ -21,7 +22,8 @@ The **Data Loader** allows timetable administrators to import, validate, and vie
 3. Click **Validate** to review the dataset summary and any conflicts.
 4. Approve reuse of existing room properties if needed.
 5. Confirm the import.
-6. View the persisted records using the available tabs.
+6. Existing bundled sample degrees are synced automatically and appear in the degree catalogue and timetable generator.
+7. View persisted records using the available tabs.
 
 ## Data Integrity
 

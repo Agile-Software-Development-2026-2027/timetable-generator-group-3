@@ -181,7 +181,7 @@ export default function TimetablePage() {
     let active = true;
     async function loadData() {
       const [degreeResult, courseResult, roomResult, slotConfigResult, sessionResult] = await Promise.allSettled([
-        request("/degrees"), request("/courses"), request("/rooms"), request("/slot-config"), fetchAllSessions(request),
+        request("/degrees", { cache: "no-store" }), request("/courses"), request("/rooms"), request("/slot-config"), fetchAllSessions(request),
       ]);
       if (!active) return;
       if (degreeResult.status === "fulfilled") {

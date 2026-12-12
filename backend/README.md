@@ -236,6 +236,10 @@ A reusable JSON-based seed loader provides sample datasets for AI & Computer
 Science, Mathematics, and Software Engineering. It validates input and reuses
 existing records to avoid duplicates.
 
+When a director imports a dataset through the Data Loader page, that degree is
+assigned to the importing director. It then appears in the shared degree
+catalogue and timetable generator.
+
 Run from `backend/` with the virtual environment activated and database configured:
 
 ```bash

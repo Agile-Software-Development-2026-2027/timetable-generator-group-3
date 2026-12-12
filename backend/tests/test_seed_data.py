@@ -179,3 +179,40 @@ def test_expanded_datasets_preview_and_import(
                 select(func.count()).select_from(model)
             )
             assert actual == expected
+
+    visible_degrees = api.get("/degrees")
+    assert visible_degrees.status_code == 200, visible_degrees.text
+    assert {degree["name"] for degree in visible_degrees.json()} == {
+        json.loads(path.read_text(encoding="utf-8"))["degree"]["name"]
+        for path in DATASET_FILES
+    }
+
+
+def test_sync_links_existing_sample_degrees_only(
+    auth_client, session_factory, engine, monkeypatch
+):
+    from app import seed_api
+    from app.models import Degree
+
+    monkeypatch.setattr(seed_api, "SessionLocal", session_factory)
+    monkeypatch.setattr(seed_api, "engine", engine)
+    sample_names = {
+        "Artificial Intelligence and Computer Science",
+        "Computer Engineering",
+    }
+    with session_factory() as session:
+        session.add_all([
+            Degree(name=name) for name in sample_names
+        ] + [Degree(name="Private programme")])
+        session.commit()
+
+    api = auth_client("director")
+    response = api.post("/seed/sync-sample-degrees")
+
+    assert response.status_code == 200, response.text
+    assert set(response.json()["degrees"]) == sample_names
+    assert response.json()["synced"] == 2
+    assert {degree["name"] for degree in api.get("/degrees").json()} == sample_names
+
+    repeated = api.post("/seed/sync-sample-degrees")
+    assert repeated.json()["synced"] == 0

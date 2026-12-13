@@ -67,6 +67,34 @@ afterEach(() => {
 });
 
 describe("Timetable generation", () => {
+  it("loads every current degree programme without using a cached degree list", async () => {
+    mockApi({ status: "ok", sessions_created: 0 }, {
+      degrees: [
+        { id: 7, name: "Computer Science" },
+        { id: 8, name: "Artificial Intelligence and Computer Science" },
+        { id: 9, name: "Software Engineering" },
+      ],
+    });
+    render(<TimetablePage />);
+
+    const degreeSelect = await screen.findByRole("combobox", {
+      name: "Degree programme",
+    });
+
+    for (const name of [
+      "Computer Science",
+      "Artificial Intelligence and Computer Science",
+      "Software Engineering",
+    ]) {
+      expect(within(degreeSelect).getByRole("option", { name })).toBeInTheDocument();
+    }
+
+    expect(global.fetch).toHaveBeenCalledWith(
+      expect.stringMatching(/\/degrees$/),
+      expect.objectContaining({ cache: "no-store" }),
+    );
+  });
+
   it("refreshes the calendar sessions after generation without reloading the page", async () => {
     mockApi(
       { status: "ok", sessions_created: 1, unscheduled: [] },

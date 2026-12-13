@@ -24,6 +24,7 @@
 .loader-search input { flex: 1; min-width: 0; border: 0; outline: 0; font-size: 11px; color: #424b4f; background: transparent; }
 .loader-room-note { margin: 0; padding: 9px 19px; border-top: 1px solid #edf0f1; color: #7d898e; font-size: 11px; background: #fafbfb; }
 .loader-error { margin: 0 19px 13px; padding: 9px 12px; border: 1px solid #f3d8d7; border-radius: 8px; background: #faeae9; color: #a71918; font-size: 11px; }
+.loader-success { margin: 0 19px 13px; padding: 9px 12px; border: 1px solid #cfe7d8; border-radius: 8px; background: #f0faf3; color: #27623d; font-size: 11px; }
 
 .loader-table-scroll { overflow-x: auto; }
 .loader-table { min-width: 720px; }

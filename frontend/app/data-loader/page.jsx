@@ -18,57 +18,106 @@ export default function DataLoaderPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [syncMessage, setSyncMessage] = useState("");
+  const [syncError, setSyncError] = useState("");
   const [syncing, setSyncing] = useState(false);
   const [pageSize, setPageSize] = useState(10);
   const [currentPage, setCurrentPage] = useState(1);
-  const sampleSyncStarted = useRef(false);
+  const sampleSyncPromise = useRef(null);
+  const requestSequence = useRef(0);
 
   const refresh = useCallback(async () => {
+    const requestId = ++requestSequence.current;
+
     setLoading(true);
     setError("");
+
     try {
-      const params = degreeId ? `?degree_id=${encodeURIComponent(degreeId)}` : "";
-      setRecords(await apiRequest(`/seed/records${params}`, { cache: "no-store" }));
+      const params = degreeId
+        ? `?degree_id=${encodeURIComponent(degreeId)}`
+        : "";
+
+      const data = await apiRequest(
+        `/seed/records${params}`,
+        { cache: "no-store" },
+      );
+
+      if (requestId === requestSequence.current) {
+        setRecords(data);
+      }
     } catch (err) {
-      setError(err.message || "Could not load academic records.");
+      if (requestId === requestSequence.current) {
+        setError(err.message || "Could not load academic records.");
+      }
     } finally {
-      setLoading(false);
+      if (requestId === requestSequence.current) {
+        setLoading(false);
+      }
     }
   }, [degreeId]);
 
   useEffect(() => {
-    if (sampleSyncStarted.current) return;
-    sampleSyncStarted.current = true;
-    setSyncing(true);
-    async function syncAndRefresh() {
-      let syncError = "";
-      try {
-        const result = await apiRequest("/seed/sync-sample-degrees", { method: "POST" });
-        setSyncMessage(result.synced > 0 ? result.message : "");
-      } catch (err) {
-        syncError = err.message || "Could not sync sample degree programmes.";
-        setSyncMessage("");
-      }
-      await refresh();
-      if (syncError) {
-        setError(syncError);
-      }
-      setSyncing(false);
+    let active = true;
+
+    if (!sampleSyncPromise.current) {
+      sampleSyncPromise.current = apiRequest(
+        "/seed/sync-sample-degrees",
+        { method: "POST" },
+      ).then(
+        (result) => ({ result }),
+        (error) => ({ error }),
+      );
     }
+
+    setSyncing(true);
+
+    async function syncAndRefresh() {
+      const { result, error } = await sampleSyncPromise.current;
+
+      if (!active) return;
+
+      setSyncError(
+        error
+          ? error.message || "Could not sync sample degree programmes."
+          : "",
+      );
+
+      setSyncMessage(
+        !error && result.synced > 0 ? result.message : "",
+      );
+
+      setSyncing(false);
+      await refresh();
+    }
+
     syncAndRefresh();
+
+    return () => {
+      active = false;
+      requestSequence.current += 1;
+    };
   }, [refresh]);
 
   useEffect(() => {
     const timer = window.setInterval(refresh, 30000);
+
     const refreshWhenVisible = () => {
       if (document.visibilityState === "visible") refresh();
     };
-    document.addEventListener("visibilitychange", refreshWhenVisible);
+
+    document.addEventListener(
+      "visibilitychange",
+      refreshWhenVisible,
+    );
+
     return () => {
       window.clearInterval(timer);
-      document.removeEventListener("visibilitychange", refreshWhenVisible);
+      document.removeEventListener(
+        "visibilitychange",
+        refreshWhenVisible,
+      );
     };
   }, [refresh]);
+
   const rows = useMemo(() => {
     if (!records) return [];
     const key = tab === "Years & semesters" ? "years" : tab.toLowerCase();
@@ -140,6 +189,7 @@ export default function DataLoaderPage() {
         </div>
         {tab === "Rooms" && <p className="loader-room-note">Rooms are shared resources across all degrees, so this tab always shows the global room inventory.</p>}
         {error && <div role="alert" className="loader-error">{error}</div>}
+        {syncError && <div role="alert" className="loader-error">{syncError}</div>}
         {(syncing || syncMessage) && <div role="status" className="loader-success">
           {syncMessage || "Syncing sample programmes…"}
         </div>}
